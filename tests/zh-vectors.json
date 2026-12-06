@@ -1,0 +1,165 @@
+{
+ "_note": "Source of truth: server zulip-voice/zh_g2p.py `g2p` (misaki 0.9.4 + jieba + pypinyin large phrases); regenerate with scripts/gen-zh-data. Run by scripts/zh-test and CI.",
+ "cases": [
+  {
+   "in": "我们今天用模型测试了延迟。",
+   "out": "wo↓mən ʨi→ntʰjɛ→n jʊ↘ŋ mwo↗ɕi↗ŋ ʦʰɤ↘ʂɨ↘ lɤ jɛ↗nꭧʰɨ↗."
+  },
+  {
+   "in": "这个中继现在跑在服务器上，不在笔记本上了。",
+   "out": "ꭧɤ↘kɤ↘ ꭧʊ→ŋʨi↘ ɕjɛ↘nʦai↘ pʰau↓ ʦai↘ fu↗u↘ʨʰi↘ ʂa↘ŋ, pu↗ʦai↘ pi↓ʨi↘pə↓n ʂa↘ŋ lɤ."
+  },
+  {
+   "in": "结果是百分之六的提升，比上周快了3倍。",
+   "out": "ʨje↗kwo↓ ʂɨ↘ pai↓fə→nꭧɨ→ljou↘ tɤ tʰi↗ʂə→ŋ, pi↓ ʂa↘ŋꭧou→ kʰwai↘ lɤ sa→npei↘."
+  },
+  {
+   "in": "你觉得这个方案还行吗？",
+   "out": "ni↓ ʨɥe↗tɤ ꭧɤ↘kɤ↘ fa→ŋa↘n xai↗ɕi↗ŋ ma?"
+  },
+  {
+   "in": "银行行长说，行人还要注意安全。",
+   "out": "i↗nxa↗ŋxa↗ŋꭧa↓ŋ ʂwo→, ɕi↗ŋɻə↗n xai↗jau↘ ꭧu↘i↘a→nʨʰɥɛ↗n."
+  },
+  {
+   "in": "他还了我500块钱，我很满意。",
+   "out": "tʰa→ xwa↗nlɤ wo↓ u↗pai↓kʰwai↘ ʨʰjɛ↗n, wo↗xə↓n ma↓ni↘."
+  },
+  {
+   "in": "我想买一本好书，你有什么推荐的吗？",
+   "out": "wo↓ɕja↗ŋmai↓ i↘pə↓n xau↓ʂu→, ni↗jou↓ ʂə↗nmɤ tʰwei→ʨjɛ↘n tɤ ma?"
+  },
+  {
+   "in": "不要紧，一起去看看吧！",
+   "out": "pu↗jau↘ʨi↓n, i↘ʨʰi↓ ʨʰy↘ kʰa↘nkʰa↘n pa!"
+  },
+  {
+   "in": "今天是2024年3月5日，天气很好。",
+   "out": "ʨi→ntʰjɛ→n ʂɨ↘ ɚ↘li↗ŋɚ↘ sɨ↘njɛ↗n sa→nɥe↘ u↓ɻɨ↘, tʰjɛ→nʨʰi↘ xə↗nxau↓."
+  },
+  {
+   "in": "这家公司的产品质量很好，但是价格有点贵。",
+   "out": "ꭧɤ↘ʨja→ kʊ→ŋsɨ→ tɤ ꭧʰa↗npʰi↓nꭧɨ↘lja↘ŋ xə↗nxau↓, ta↘nʂɨ↘ ʨja↘kɤ↗ jou↗tjɛ↓n kwei↘."
+  },
+  {
+   "in": "我们需要处理这个问题；然后再相当认真地讨论。",
+   "out": "wo↓mən ɕy→jau↘ ꭧʰu↗li↓ ꭧɤ↘kɤ↘ wə↘ntʰi↗; ɻa↗nxou↘ ʦai↘ ɕja→ŋta→ŋ ɻə↘nꭧə→n tɤ tʰau↓lwə↘n."
+  },
+  {
+   "in": "老师说：“请大家把书翻到第十页。”",
+   "out": "lau↓ʂɨ→ ʂwo→: “ʨʰi↓ŋ ta↘ʨja→ pa↓ ʂu→ fa→ntau↘ ti↘ʂɨ↗ je↘. ”"
+  },
+  {
+   "in": "他笑了笑，说了一声谢谢，就走了。",
+   "out": "tʰa→ ɕjau↘lɤɕjau↘, ʂwo→ lɤ i↘ʂə→ŋ ɕje↘ɕje, ʨjou↘ ʦou↓ lɤ."
+  },
+  {
+   "in": "北京是中华人民共和国的首都。",
+   "out": "pei↓ʨi→ŋ ʂɨ↘ ꭧʊ→ŋxwa↗ɻə↗nmi↗nkʊ↘ŋxɤ↗kwo↗ tɤ ʂou↓tu→."
+  },
+  {
+   "in": "你好吗？我很好，谢谢！",
+   "out": "ni↗xau↓ ma? wo↓xə↗nxau↓, ɕje↘ɕje!"
+  },
+  {
+   "in": "小李喜欢吃苹果，也喜欢吃香蕉和葡萄。",
+   "out": "ɕjau↗li↓ ɕi↓xwan ꭧʰɨ→ pʰi↗ŋkwo↓, je↗ɕi↓xwan ꭧʰɨ→ ɕja→ŋʨjau→ xɤ↗ pʰu↗tʰau."
+  },
+  {
+   "in": "这个周末我想去公园玩，你要不要一起？",
+   "out": "ꭧɤ↘kɤ↘ ꭧou→mwo↘ wo↗ɕja↓ŋ ʨʰy↘ kʊ→ŋɥɛ↗n wa↗n, ni↓ jau↘ pu↗jau↘ i↘ʨʰi↓?"
+  },
+  {
+   "in": "她的声音很好听，唱歌也唱得不错。",
+   "out": "tʰa→ tɤ ʂə→ŋi→n xə↗nxau↓tʰi→ŋ, ꭧʰa↘ŋkɤ→ je↓ ꭧʰa↘ŋ tɤ↗ pu↗ʦʰwo↘."
+  },
+  {
+   "in": "我们一起努力，一定可以成功。",
+   "out": "wo↓mən i↘ʨʰi↓ nu↓li↘, i↗ti↘ŋ kʰɤ↗i↓ ꭧʰə↗ŋkʊ→ŋ."
+  },
+  {
+   "in": "一个人走在路上，看一看，想一想。",
+   "out": "i↗kɤ↘ ɻə↗n ʦou↓ ʦai↘ lu↘ʂa↘ŋ, kʰa↘nikʰa↘n, ɕja↓ŋiɕja↓ŋ."
+  },
+  {
+   "in": "他不知道这件事，我也不清楚。",
+   "out": "tʰa→ pu↘ꭧɨ→tau↘ ꭧɤ↘ʨjɛ↘n ʂɨ↘, wo↗je↓ pu↘ʨʰi→ŋꭧʰu."
+  },
+  {
+   "in": "请把这份文件发给我，谢谢你的帮助。",
+   "out": "ʨʰi↗ŋpa↓ ꭧɤ↘fə↘n wə↗nʨjɛ↘n fa→kei↓wo↓, ɕje↘ɕje ni↓ tɤ pa→ŋꭧu↘."
+  },
+  {
+   "in": "机器学习模型需要大量的数据来训练。",
+   "out": "ʨi→ʨʰi↘ ɕɥe↗ɕi↗ mwo↗ɕi↗ŋ ɕy→jau↘ ta↘lja↘ŋ tɤ ʂu↘ʨy↘ lai↗ ɕy↘nljɛ↘n."
+  },
+  {
+   "in": "地上有很多落叶，天气渐渐冷了。",
+   "out": "ti↘ʂa↘ŋ jou↗xə↓ntwo→ lwo↘je↘, tʰjɛ→nʨʰi↘ ʨjɛ↘nʨjɛ↘n lə↓ŋ lɤ."
+  },
+  {
+   "in": "我爱你，中国！",
+   "out": "wo↓ai↘ni↓, ꭧʊ→ŋkwo↗!"
+  },
+  {
+   "in": "址指止趾只旨纸芷夂咫枳轵祉黹酯",
+   "out": "ꭧɨ↓ ꭧɨ↗ꭧɨ↗ꭧɨ↓ ꭧɨ↗ꭧɨ↗ꭧɨ↓ ꭧɨ↓ ꭧɨ↓ꭧɨ↗ꭧɨ↓ ꭧɨ↗ꭧɨ↓ ꭧɨ↗ꭧɨ↓"
+  },
+  {
+   "in": "碧蓖蔽毕毙毖币庇痹闭敝弊必壁臂避陛荜萆薜哔狴庳愎滗濞弼婢嬖璧畀铋裨筚箅篦襞跸髀",
+   "out": "pi↘ pi↘pi↘ pi↘pi↘ pi↘ pi↘ pi↘ pi↘ pi↘pi↘pi↘ pi↘pi↘pi↘ pi↘ pi↘pi↘ pi↘ pi↘ pi↘pi↘ pi↘ pi↘ pi↘ pi↘ pi↘ pi↘pi↘pi↘ pi↘ pi↘ pi↘pi↘pi↘pi↘ pi↘ pi↘ pi↘"
+  },
+  {
+   "in": "球求囚酋泅俅巯犰逑遒赇虬蝤裘鼽",
+   "out": "ʨʰjou↗ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ʨʰjou↗ ʨʰjou↗ʨʰjou↗ ʨʰjou↗ʨʰjou↗ ʨʰjou↗ ʨʰjou↗"
+  },
+  {
+   "in": "前缀匹配失败，需要处理之前的匹配结果",
+   "out": "ʨʰjɛ↗nꭧwei↘ pʰi↓pʰei↘ ʂɨ→pai↘, ɕy→jau↘ ꭧʰu↗li↓ ꭧɨ→ʨʰjɛ↗n tɤ pʰi↓pʰei↘ ʨje↗kwo↓"
+  },
+  {
+   "in": "指定如何处理没有拼音的字符。详见",
+   "out": "ꭧɨ↓ti↘ŋ ɻu↗xɤ↗ ꭧʰu↗li↓ mei↗jou↓ pʰi→ni→n tɤ ʦɨ↘fu↗. ɕja↗ŋʨjɛ↘n"
+  },
+  {
+   "in": "等人的合作，是不是通过他们促成的？",
+   "out": "tə↓ŋ ɻə↗n tɤ xɤ↗ʦwo↘, ʂɨ↘puʂɨ↘ tʰʊ→ŋkwo↘ tʰa→mən ʦʰu↘ꭧʰə↗ŋ tɤ?"
+  },
+  {
+   "in": "正在限制此账号的请求频率",
+   "out": "ꭧə↘ŋʦai↘ ɕjɛ↘nꭧɨ↘ ʦʰɨ↓ ꭧa↘ŋxau↘ tɤ ʨʰi↓ŋʨʰjou↗ pʰi↗nly↘"
+  },
+  {
+   "in": "脚角撅狂屈蛙穴乙蕞柽梏觳蠼",
+   "out": "ʨjau↗ʨjau↓ ʨɥe→ kʰwa↗ŋʨʰy→ wa→ ɕɥe↗ i↓ ʦwei↘ ꭧʰə→ŋ ku↘ xu↗ ʨʰy↗"
+  },
+  {
+   "in": "盐严研蜒岩延言颜阎炎沿讠芫闫妍檐筵",
+   "out": "jɛ↗njɛ↗n jɛ↗njɛ↗n jɛ↗n jɛ↗njɛ↗n jɛ↗njɛ↗njɛ↗n jɛ↗n jɛ↗n jɛ↗njɛ↗n jɛ↗njɛ↗njɛ↗n"
+  },
+  {
+   "in": "亏吾衙予与芋喻圩喁庾毹腧窳蜍",
+   "out": "kʰwei→ u↗ ja↗y↓y↓y↘ y↘wei↗ jʊ↗ŋ y↓ ʂu→ ʂu↘ y↓ ꭧʰu↗"
+  },
+  {
+   "in": "素速粟僳塑溯宿诉肃夙谡蔌嗉愫涑簌觫",
+   "out": "su↘su↘ su↘ su↘ su↘su↘ su↘su↘ su↘ su↘su↘ su↘ su↘su↘ su↘ su↘su↘"
+  },
+  {
+   "in": "下一个，上一个，下四个，上两条，后退三条，快进两条，暂停，继续，从头开始，第一条未读，切换到，取消",
+   "out": "ɕja↘ i↗kɤ↘, ʂa↘ŋ i↗kɤ↘, ɕja↘ sɨ↘kɤ↘, ʂa↘ŋ lja↓ŋtʰjau↗, xou↘tʰwei↘ sa→ntʰjau↗, kʰwai↘ ʨi↘n lja↓ŋtʰjau↗, ʦa↘ntʰi↗ŋ, ʨi↘ɕy↘, ʦʰʊ↗ŋtʰou↗kʰai→ʂɨ↓, ti↘i→tʰjau↗ wei↘tu↗, ʨʰje→xwa↘n tau↘, ʨʰy↓ɕjau→"
+  },
+  {
+   "in": "模型， 本质是一个非常小的语音识别模型，为了实现唤醒词的功能，我们在解码端做了一些修改和约束。",
+   "out": "mwo↗ɕi↗ŋ,  pə↓nꭧɨ↘ ʂɨ↘ i↗kɤ↘ fei→ꭧʰa↗ŋ ɕjau↓ tɤ y↓i→n ʂɨ↗pje↗ mwo↗ɕi↗ŋ, wei↘lɤ ʂɨ↗ɕjɛ↘n xwa↘nɕi↓ŋ ʦʰɨ↗ tɤ kʊ→ŋnə↗ŋ, wo↓mən ʦai↘ ʨje↗ma↓ twa→n ʦwo↘ lɤ i↘ɕje→ ɕjou→kai↓ xɤ↗ ɥe→ʂu↘."
+  },
+  {
+   "in": "处理后的拼音信息，值为空",
+   "out": "ꭧʰu↗li↓ xou↘ tɤ pʰi→ni→n ɕi↘nɕi→, ꭧɨ↗wei↘ kʰʊ→ŋ"
+  },
+  {
+   "in": "琳林磷霖临邻鳞淋啉嶙遴辚瞵粼麟",
+   "out": "li↗n li↗nli↗nli↗n li↗nli↗n li↗n li↗nli↗n li↗nli↗n li↗n li↗n li↗nli↗n"
+  }
+ ]
+}

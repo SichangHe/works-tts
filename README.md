@@ -1,7 +1,7 @@
 # wtts (Works TTS)
 (authored by agents unless marked 🧑)
 
-Local text to speech on Apple Silicon Macs: the server's Kokoro-82M (`af_heart`, Mandarin runs `zf_xiaobei`) run on the GPU through MLX/Metal, via [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift).
+Local text to speech on Apple Silicon Macs: the server's Kokoro-82M (`af_heart`, Mandarin runs `zf_xiaoxiao`) run on the GPU through MLX/Metal, via [mlx-audio-swift](https://github.com/Blaizzy/mlx-audio-swift).
 Counterpart of [Works STT](https://github.com/SichangHe/works-stt) (`wstt`).
 
 Formerly `mac-tts` (that command name is no longer installed): the installer removes the old `mac-tts` symlink and the old `~/.local/lib/mac-tts`. Config file: `~/.config/wtts/config.toml` (optional; wtts never writes it, see "Text cleanup config"). Nothing else on disk besides the Hugging Face model cache.
@@ -14,7 +14,7 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 - models download from Hugging Face on first use
 - build: `scripts/build dist` (xcodebuild; SwiftPM cannot compile MLX's Metal shaders); keep `mlx.metallib` next to the binary
 - test: `scripts/e2e out dist/wtts`, also run by CI on GitHub's macOS runners
-- design notes: `splitChinese` mirrors the server's `split_chinese`; Chinese runs use voice `zf_xiaobei`, others `af_heart`; the build script patches MLX for macOS 14's Metal 3.1 exactly as works-stt does
+- design notes: `splitChinese` mirrors the server's `split_chinese`; Chinese runs use voice `zf_xiaoxiao` fed the server's Mandarin phonemes (`Mandarin.swift`, a port of its `zh_g2p.py`, checked by `scripts/zh-test`), others `af_heart`; the build script patches MLX for macOS 14's Metal 3.1 exactly as works-stt does
 - text cleanup: `Clean.swift` ports the server's `speech_clean.py` (numbers, `/` and `\`, Unicode punctuation, ellipses, quotes); `tests/clean-vectors.json` is the source of truth, copied to agent_managers `zulip-voice/speech-clean-vectors.json`; `scripts/clean-test` runs it (CI job `clean`)
 - `config.default.toml` is embedded into the binary by `scripts/gen-default` (writes the committed `Sources/wtts/DefaultConfig.swift`; run it after editing `config.default.toml`; `scripts/build` and `scripts/clean-test` run it, CI fails if the committed file is stale; a plain `swift build` works as is); a copy lives in agent_managers as `zulip-voice/wtts-config.default.toml`, as do the user-config test files `tests/clean-user-*`
 

@@ -6,7 +6,7 @@ import MLXAudioTTS
 let usage = """
     usage: wtts [-o FILE.wav] [TEXT...]   speak TEXT (or stdin) aloud, or write it to FILE.wav
            wtts --lines DIR               keep the model loaded; each stdin line becomes DIR/N.wav, whose path is printed
-    Kokoro-82M on the GPU through MLX/Metal; English voice `af_heart`, Mandarin runs voice `zf_xiaobei`.
+    Kokoro-82M on the GPU through MLX/Metal; English voice `af_heart`, Mandarin runs voice `zf_xiaoxiao`, phonemized as the server does (`Mandarin.swift`).
     """
 
 /// Text cut into `(isChinese, run)` pieces in order, matching `split_chinese` in the server's `audio-service.py`:
@@ -45,6 +45,16 @@ func sentences(_ text: String, limit: Int = 200) -> [String] {
     return out
 }
 
+/// Kokoro synthesis of `phonemes` as they are: with no text processor, `KokoroModel` tokenizes its input directly.
+func generateFromPhonemes(_ model: SpeechGenerationModel, _ phonemes: String, voice: String) async throws -> MaterializedArray {
+    guard let kokoro = model as? KokoroModel else { throw AudioGenerationError.invalidInput("wtts needs a Kokoro model") }
+    let processor = kokoro.textProcessor
+    kokoro.setTextProcessor(nil)
+    defer { kokoro.setTextProcessor(processor) }
+    return try await kokoro.generate(text: phonemes, voice: voice, refAudio: nil, refText: nil, language: nil,
+        generationParameters: kokoro.defaultGenerationParameters)
+}
+
 // 🧑 "use pretty much the same thing as the server currently uses"
 /// Speak `text` into one 24 kHz mono waveform, like the server's `speak`.
 func synthesize(_ model: SpeechGenerationModel, _ raw: String) async throws -> [Float] {
@@ -54,11 +64,12 @@ func synthesize(_ model: SpeechGenerationModel, _ raw: String) async throws -> [
     var gapMs = 0  // silence owed after the last sentence: [pauses] question_ms after a question
     func silence(_ ms: Int) { samples += [Float](repeating: 0, count: model.sampleRate * ms / 1000) }
     for (isChinese, run) in splitChinese(clean(text)) {
-        for piece in sentences(run, limit: isChinese ? 80 : 200) {
+        for piece in sentences(run, limit: isChinese ? 60 : 200) {
             silence(gapMs)
-            let audio = try await model.generate(
-                text: piece, voice: isChinese ? "zf_xiaobei" : "af_heart",
-                refAudio: nil, refText: nil, language: nil)
+            // 🧑 "Chinese ... still uses a horrible accent": Kokoro's own `zh` G2P is a per-character neural model without tones sandhi or phrases; feed it the server's phonemes instead.
+            let audio = try await isChinese
+                ? generateFromPhonemes(model, mandarin.phonemes(piece), voice: "zf_xiaoxiao")
+                : model.generate(text: piece, voice: "af_heart", refAudio: nil, refText: nil, language: nil)
             samples += audio.asArray(Float.self)
             gapMs = endsWithQuestion(piece) ? pauses.questionMs : 0
         }

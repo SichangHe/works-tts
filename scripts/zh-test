@@ -1,0 +1,7 @@
+#!/bin/sh
+# Compiles Mandarin.swift with a runner and checks tests/zh-vectors.json: phonemes must equal the server's Python `zh_g2p.g2p` (regenerate with scripts/gen-zh-data).
+# usage: scripts/zh-test
+set -eu
+d=$(mktemp -d)
+swiftc -O -o "$d/zh-test" Sources/wtts/Mandarin.swift Sources/wtts/MandarinData.swift scripts/zh-runner/main.swift
+"$d/zh-test" tests/zh-vectors.json
