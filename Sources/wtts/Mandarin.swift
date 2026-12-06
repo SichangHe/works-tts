@@ -57,8 +57,8 @@ struct HMM: Sendable {
             }
             v = nv; path = np
         }
-        let last = ["E", "S"].map { (v[$0]!, $0) }.max { $0.0 < $1.0 || ($0.0 == $1.0 && $0.1 < $1.1) }!
-        return path[last.1]!
+        let end = v["E"]! > v["S"]! ? "E" : "S"  // a tie goes to `S`, the greater
+        return path[end]!
     }
 
     /// jieba's `posseg.viterbi`: the state index per character of `obs`.
@@ -82,7 +82,9 @@ struct HMM: Sendable {
                 v[t][y] = best!.0; mem[t][y] = best!.1
             }
         }
-        var state = v[v.count - 1].map { ($0.value, $0.key) }.max { $0.0 < $1.0 || ($0.0 == $1.0 && $0.1 < $1.1) }!.1
+        var state = -1
+        var bestProb = -Double.infinity
+        for (y, p) in v[v.count - 1] where state < 0 || p > bestProb || (p == bestProb && y > state) { state = y; bestProb = p }
         var route = [Int](repeating: 0, count: obs.count)
         for i in stride(from: obs.count - 1, through: 0, by: -1) { route[i] = state; state = mem[i][state]! }
         return route
