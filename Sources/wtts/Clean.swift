@@ -202,6 +202,14 @@ func expand(_ template: String, _ m: Hit) -> String {
     return out
 }
 
+/// 🧑 2026-12-14 "AMH and STT should be spelled out"; "hyphen as a long pause ... inside words, just as shorter spacing".
+/// A hyphen between letters is a space; an all-caps word of 2-6 letters (not OK, RAM, not a unit after a number) is spelled letter by letter with a short pause after each.
+private let capsKeep: Set<String> = ["OK", "RAM"]
+func spellCodes(_ text: String) -> String {
+    let t = sub("(?<=[A-Za-z])-(?=[A-Za-z])", text, " ")
+    return sub("(?<![0-9] )(?<![0-9])\\b[A-Z]{2,6}\\b", t) { h in let w = h.g(0); return capsKeep.contains(w) ? w : w.map(String.init).joined(separator: ", ") }
+}
+
 /// The text to speak for `text`; same rules, same order as `clean` in the server's `speech_clean.py`.
 func clean(_ text: String, _ cfg: CleanConfig = currentConfig()) -> String {
     var t = text
@@ -225,5 +233,5 @@ func clean(_ text: String, _ cfg: CleanConfig = currentConfig()) -> String {
     for (symbol, word) in cfg.symbols {
         t = sub("\\s*" + NSRegularExpression.escapedPattern(for: symbol) + "\\s*", t, word)
     }
-    return stripQuotes(spellNumbers(spellSlashes(t), cfg.units), cfg)
+    return stripQuotes(spellNumbers(spellCodes(spellSlashes(t)), cfg.units), cfg)
 }
