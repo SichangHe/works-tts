@@ -203,11 +203,58 @@ func expand(_ template: String, _ m: Hit) -> String {
 }
 
 /// 🧑 2026-12-14 "AMH and STT should be spelled out"; "hyphen as a long pause ... inside words, just as shorter spacing".
-/// A hyphen between letters is a space; an all-caps word of 2-6 letters (not OK, RAM, not a unit after a number) is spelled letter by letter with a short pause after each.
-private let capsKeep: Set<String> = ["OK", "RAM"]
+/// 🧑 2026-12-17 "It doesn't pronounce things like "plugin" correctly when there's no space ... see if the software recognizes all the words. And if it does not, try to break them down into words ... or maybe just chop it up so it pronounces each letter individually ... add some spacing between each letter".
+/// "Known" is `clean-words.txt`: the Kokoro English lexicon's words (what the G2P says from its dictionary; anything else goes to its guessing fallback) plus a few tech words.
+let cleanWords: Set<String> = Set(cleanWordsText.split(separator: "\n").filter { !$0.hasPrefix("#") }.map(String.init))
+private let shortPieces: Set<String> = ["in", "on", "up", "to", "do", "no", "so", "my", "me", "we", "us", "it", "is", "at", "of", "by", "or", "an", "be", "go", "he", "if"]
+private let suffixes = [("s", ""), ("es", ""), ("ies", "y"), ("ed", ""), ("ed", "e"), ("d", ""), ("ing", ""), ("ing", "e")]
+
+/// Whether the lowercase word `w` is in the word list, or is one plus -s, -es, -ies, -ed, -ing.
+func knownWord(_ w: String) -> Bool {
+    cleanWords.contains(w) || suffixes.contains { suf, add in w.hasSuffix(suf) && w.count - suf.count >= 3 && cleanWords.contains(String(w.dropLast(suf.count)) + add) }
+}
+
+/// The fewest known words (3+ letters, or a common 2-letter word) that make up the lowercase `w`, earliest cut first; nil if there are none.
+func splitKnown(_ w: String, _ memo: inout [String: [String]?]) -> [String]? {
+    if let m = memo[w] { return m }
+    let chars = Array(w)
+    var best: [String]? = nil
+    if chars.count >= 4 {
+        for i in 2..<(chars.count - 1) {
+            let head = String(chars[..<i]), rest = String(chars[i...])
+            if (i == 2 && !shortPieces.contains(head)) || (i > 2 && !knownWord(head)) { continue }
+            let tail = shortPieces.contains(rest) || (rest.count > 2 && knownWord(rest)) ? [rest] : splitKnown(rest, &memo)
+            if let tail, best == nil || tail.count + 1 < best!.count { best = [head] + tail }
+        }
+    }
+    memo[w] = .some(best)
+    return best
+}
+
+/// `w` spelled letter by letter with a short pause after each: "abi" is "A, B, I".
+func spellLetters(_ w: String) -> String { w.uppercased().map(String.init).joined(separator: ", ") }
+
+/// How to say one run of letters (same as `say_word` in the server's speech_clean.py).
+func sayWord(_ w: String) -> String {
+    if w.count < 2 || cleanWords.contains(w) { return w }
+    let lower = w.lowercased()
+    if w == w.uppercased() { return knownWord(lower) ? lower : w.count <= 6 ? spellLetters(w) : w }
+    if w != lower || knownWord(w) { return w }
+    var memo: [String: [String]?] = [:]
+    if w.count >= 5, let pieces = splitKnown(w, &memo) { return pieces.joined(separator: " ") }
+    return w.count <= 3 || w.range(of: "[aeiouy]", options: .regularExpression) == nil ? spellLetters(w) : w
+}
+
+/// Identifiers and codes made sayable: in-word hyphens and underscores are spaces, camelCase is split, letters and digits are split ("abi3" is "abi 3"; not versions "v1.2"),
+/// then each word is passed through `sayWord`. A word right after a number (a unit: 16GB, 3.5mm) is left alone.
 func spellCodes(_ text: String) -> String {
-    let t = sub("(?<=[A-Za-z])-(?=[A-Za-z])", text, " ")
-    return sub("(?<![0-9] )(?<![0-9])\\b[A-Z]{2,6}\\b", t) { h in let w = h.g(0); return capsKeep.contains(w) ? w : w.map(String.init).joined(separator: ", ") }
+    var t = sub("(?<=[A-Za-z])_(?=[A-Za-z0-9])|(?<=[0-9])_(?=[A-Za-z])|(?<=[A-Za-z0-9])-(?=[A-Za-z])", text, " ")
+    t = sub("(?<![0-9])(?<![0-9] )\\b[A-Za-z][A-Za-z0-9]*\\b", t) { sub("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", $0.g(0), " ") }
+    t = sub("(?<![0-9A-Za-z.])[A-Za-z]+[0-9][A-Za-z0-9]*\\b(?![.:]+[0-9])", t) { h in
+        let s = h.g(0) as NSString
+        return try! NSRegularExpression(pattern: "[A-Za-z]+|[0-9]+").matches(in: h.g(0), range: NSRange(location: 0, length: s.length)).map { s.substring(with: $0.range) }.joined(separator: " ")
+    }
+    return sub("(?<![0-9])(?<![0-9] )(?<!['‘’])\\b[A-Za-z]+\\b(?!['’][A-Za-z])", t) { sayWord($0.g(0)) }
 }
 
 /// The text to speak for `text`; same rules, same order as `clean` in the server's `speech_clean.py`.
