@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - run: scripts/gen-default && git diff --exit-code Sources/wtts/DefaultConfig.swift
+      - run: scripts/gen-default && git diff --exit-code Sources/wtts/DefaultConfig.swift Sources/wtts/CleanWords.swift
       - run: scripts/clean-test
   zh:
     runs-on: macos-15
