@@ -7,24 +7,16 @@ import Foundation
 
 func warn(_ msg: String) { FileHandle.standardError.write(Data("wtts: \(msg)\n".utf8)) }
 
-/// Marks the end of a paragraph or bullet at the end of a text: callers (nvim_zulip, the server's relay) append it to the last chunk of each block,
-/// since a `--lines` line cannot hold a newline. U+2029 PARAGRAPH SEPARATOR.
-let paragraphMark: Character = "\u{2029}"
-
-/// `text` without trailing paragraph marks (and spaces around them), and whether there were any.
+/// `text` without trailing paragraph marks (U+2029, and spaces around them), and whether there were any. Callers (nvim_zulip, the server's relay) append one
+/// to the last chunk of each paragraph or bullet, since a `--lines` line cannot hold a newline.
 func splitParagraphMark(_ text: String) -> (text: String, paragraph: Bool) {
-    var t = Substring(text), found = false
-    while let last = t.last, last == paragraphMark || last.isWhitespace {
-        if last == paragraphMark { found = true }
-        t = t.dropLast()
-    }
-    return (found ? String(t) : text, found)
+    let bytes = Array(text.utf8), kept = sc_before_paragraph_mark(bytes, bytes.count)
+    return kept < 0 ? (text, false) : (String(decoding: bytes[..<kept], as: UTF8.self), true)
 }
 
-/// Whether the sentence `text` ends with a question mark (closing brackets and quotes may follow).
-func endsWithQuestion(_ text: String) -> Bool {
-    let t = text.trimmingCharacters(in: CharacterSet(charactersIn: ")]）】\"'”’」』»›").union(.whitespacesAndNewlines))
-    return t.hasSuffix("?") || t.hasSuffix("？")
+/// One text for the engine; `pauseMs` on the last step of a run or clause.
+struct Step {
+    let chinese: Bool, text: String, pauseMs: UInt32?
 }
 
 /// The library's text given back and copied.
@@ -37,8 +29,6 @@ private func take(_ text: UnsafeMutablePointer<CChar>?) -> String {
 /// The cleanup rules of one state of the config file.
 final class Cleaner {
     private let handle: OpaquePointer
-    var questionMs: Int { Int(sc_question_ms(handle)) }
-    var paragraphMs: Int { Int(sc_paragraph_ms(handle)) }
 
     init(user: String, path: String) {
         var problems: UnsafeMutablePointer<CChar>?
@@ -52,6 +42,44 @@ final class Cleaner {
     func clean(_ text: String) -> String {
         let bytes = Array(text.utf8)
         return take(sc_clean(handle, bytes, bytes.count))
+    }
+
+    /// What the engine is asked to speak for `text`: language runs, Chinese clauses and questions apart (the library's `pace.rs`).
+    func steps(_ text: String) -> [Step] {
+        let bytes = Array(clean(text).utf8)
+        return take(sc_steps(handle, bytes, bytes.count)).split(separator: "\u{1e}").compactMap { step in
+            guard let cut = step.firstIndex(of: "\u{1f}") else { return nil }
+            let head = step[..<cut]
+            return Step(chinese: head.first == "z", text: String(step[step.index(after: cut)...]), pauseMs: UInt32(head.dropFirst()))
+        }
+    }
+
+    func joiner(rate: Int) -> SpeechJoiner { SpeechJoiner(sc_join_new(handle, UInt32(rate))) }
+}
+
+/// Joins the engine's audio of one text: silence trimmed, the server's pauses between.
+final class SpeechJoiner {
+    private var handle: OpaquePointer?
+
+    fileprivate init(_ handle: OpaquePointer?) { self.handle = handle }
+
+    deinit { if handle != nil { _ = finish(paragraph: false) } }
+
+    func sentence(_ audio: [Float], text: String) {
+        let bytes = Array(text.utf8)
+        sc_join_sentence(handle, audio, audio.count, bytes, bytes.count)
+    }
+
+    func endPart(pauseMs: UInt32) { sc_join_end_part(handle, pauseMs) }
+
+    /// The joined audio, empty when there was nothing to speak. The joiner is used up.
+    func finish(paragraph: Bool) -> [Float] {
+        guard let joiner = handle else { return [] }
+        handle = nil
+        var n = 0
+        guard let audio = sc_join_finish(joiner, paragraph, &n) else { return [] }
+        defer { sc_free_audio(audio, n) }
+        return Array(UnsafeBufferPointer(start: audio, count: n))
     }
 }
 

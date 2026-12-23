@@ -14,7 +14,7 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 - models download from Hugging Face on first use
 - build: `scripts/build dist` (xcodebuild; SwiftPM cannot compile MLX's Metal shaders); keep `mlx.metallib` next to the binary
 - test: `scripts/e2e out dist/wtts`, also run by CI on GitHub's macOS runners
-- design notes: `splitChinese` mirrors the server's `split_chinese`; Chinese runs use voice `zf_xiaoxiao` fed the server's Mandarin phonemes (`Mandarin.swift`, a port of its `zh_g2p.py`, checked by `scripts/zh-test`), others `af_heart`; the build script patches MLX for macOS 14's Metal 3.1 exactly as works-stt does
+- design notes: what the engine is asked to speak (English and Chinese runs, clauses, questions) and the pauses between are the shared library's, so they are the web app's; Chinese runs use voice `zf_xiaoxiao` fed the server's Mandarin phonemes (`Mandarin.swift`, a port of its `zh_g2p.py`, checked by `scripts/zh-test`), others `af_heart`; the build script patches MLX for macOS 14's Metal 3.1 exactly as works-stt does
 - text cleanup: a Rust library shared with the server of the voice web app, `zulip-voice/speech-clean` in SichangHe/agent_manager; `scripts/speech-clean` builds the commit pinned in it (needs cargo). Its rules, default config, word list and tests live there; `wtts --clean` prints what a line is spoken as
 
 ## Text cleanup config

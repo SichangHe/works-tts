@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Prints the silences in WAV files (32-bit float or 16-bit, mono); fails when speech starts late or a silence inside is longer than allowed.
+The pauses are the web app's (agent_manager zulip-voice/speech-clean `src/pace.rs`): until 2026-12-23 wtts kept Kokoro's own, 860 ms between sentences.
+usage: scripts/pauses MAX_MS FILE.wav..."""
+import array, struct, sys
+
+LEAD_MAX_MS = 60
+failed = False
+for name in sys.argv[2:]:
+    data, at = open(name, "rb").read(), 12
+    while at + 8 <= len(data):
+        kind, size = data[at:at + 4], struct.unpack("<I", data[at + 4:at + 8])[0]
+        body = data[at + 8:at + 8 + size]
+        if kind == b"fmt ":
+            fmt, _, rate = struct.unpack("<HHI", body[:8])
+        elif kind == b"data":
+            samples = array.array("f" if fmt == 3 else "h", body[:len(body) // 4 * 4])
+        at += 8 + size + size % 2
+    step, level = rate // 100, 0.01 if fmt == 3 else 327
+    loud = [i for i in range(0, len(samples), step) if max(map(abs, samples[i:i + step])) > level]
+    if not loud:
+        sys.exit(f"{name}: silent")
+    lead, tail = loud[0] * 1000 // rate, (len(samples) - loud[-1] - step) * 1000 // rate
+    inside = [(b - a) * 1000 // rate - 10 for a, b in zip(loud, loud[1:]) if (b - a) * 1000 // rate > 100]
+    print(f"{name}: {lead} ms before the first word, inside {inside}, {tail} ms after the last")
+    if lead > LEAD_MAX_MS or max(inside, default=0) > int(sys.argv[1]):
+        print(f"{name}: a silence is too long", file=sys.stderr)
+        failed = True
+sys.exit(failed)

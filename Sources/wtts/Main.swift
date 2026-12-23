@@ -10,25 +10,6 @@ let usage = """
     Kokoro-82M on the GPU through MLX/Metal; English voice `af_heart`, Mandarin runs voice `zf_xiaoxiao`, phonemized as the server does (`Mandarin.swift`).
     """
 
-/// Text cut into `(isChinese, run)` pieces in order, matching `split_chinese` in the server's `audio-service.py`:
-/// a Chinese run starts and ends with a Han character and keeps CJK punctuation, digits, and spaces inside it.
-func splitChinese(_ text: String) -> [(Bool, String)] {
-    let han = "\\p{Script=Han}"
-    let inner = "\\x{3000}-\\x{303f}\\x{ff00}-\\x{ffef}"
-    let run = try! Regex("[\(han)](?:[\(han)\(inner)0-9\\s]*[\(han)\(inner)])?")
-    var pieces: [(Bool, String)] = []
-    var at = text.startIndex
-    for m in text.matches(of: run) {
-        let gap = String(text[at..<m.range.lowerBound])
-        if !gap.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { pieces.append((false, gap)) }
-        pieces.append((true, String(text[m.range])))
-        at = m.range.upperBound
-    }
-    let tail = String(text[at...])
-    if !tail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { pieces.append((false, tail)) }
-    return pieces
-}
-
 /// `text` cut at sentence ends (then commas, then spaces) into pieces of at most `limit` characters:
 /// Kokoro takes at most 510 phoneme tokens per call, and the server's pipeline splits long text the same way.
 /// A `.` ends a sentence only before whitespace or the end, so versions (`0.12.1`), IPs and `v2.0` stay whole.
@@ -61,22 +42,18 @@ func generateFromPhonemes(_ model: SpeechGenerationModel, _ phonemes: String, vo
 func synthesize(_ model: SpeechGenerationModel, _ raw: String) async throws -> [Float] {
     let (text, paragraph) = splitParagraphMark(raw)
     let rules = currentCleaner()
-    var samples: [Float] = []
-    var gapMs = 0  // silence owed after the last sentence: [pauses] question_ms after a question
-    func silence(_ ms: Int) { samples += [Float](repeating: 0, count: model.sampleRate * ms / 1000) }
-    for (isChinese, run) in splitChinese(rules.clean(text)) {
-        for piece in sentences(run, limit: isChinese ? 60 : 200) {
-            silence(gapMs)
+    let joiner = rules.joiner(rate: model.sampleRate)
+    for step in rules.steps(text) {
+        for piece in sentences(step.text, limit: step.chinese ? 60 : 200) {
             // 🧑 "Chinese ... still uses a horrible accent": Kokoro's own `zh` G2P is a per-character neural model without tones sandhi or phrases; feed it the server's phonemes instead.
-            let audio = try await isChinese
+            let audio = try await step.chinese
                 ? generateFromPhonemes(model, mandarin.phonemes(piece), voice: "zf_xiaoxiao")
                 : model.generate(text: piece, voice: "af_heart", refAudio: nil, refText: nil, language: nil)
-            samples += audio.asArray(Float.self)
-            gapMs = endsWithQuestion(piece) ? rules.questionMs : 0
+            joiner.sentence(audio.asArray(Float.self), text: piece)
         }
+        if let pause = step.pauseMs { joiner.endPart(pauseMs: pause) }
     }
-    if !samples.isEmpty { silence(paragraph ? max(gapMs, rules.paragraphMs) : gapMs) }  // a question that ends a paragraph gets the longer gap, not both
-    return samples
+    return joiner.finish(paragraph: paragraph)
 }
 
 func fail(_ msg: String) -> Never {
