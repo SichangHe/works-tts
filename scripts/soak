@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Speaks lines of many lengths through one `wtts --lines` engine (silent: WAV files only) and fails if its memory passes MAX_MB.
+
+usage: scripts/soak WTTS_BINARY N_LINES PERIOD_S MAX_MB
+One line starts every PERIOD_S seconds (0: back to back). Every 20 lines prints elapsed time, footprint, and render times.
+Footprint is what `top` calls MEM: unlike resident size it includes GPU buffers and swapped pages.
+"""
+import random
+import re
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+EN = "the server keeps every message in order and then reads them aloud while people work on other tasks near a quiet window with coffee".split()
+ZH = "我们今天讨论内存问题然后检查语音程序是否正常工作"
+UNIT_MB = {"KB": 1 / 1024, "MB": 1, "GB": 1024}
+
+
+def line(rng: random.Random) -> str:
+    if rng.random() < 0.15:
+        return "".join(rng.choices(ZH, k=rng.randint(4, 50))) + "。"
+    return " ".join(rng.choices(EN, k=rng.randint(1, 60))).capitalize() + "."
+
+
+def footprint_mb(pid: int) -> float:
+    out = subprocess.run(["footprint", str(pid)], capture_output=True, text=True, check=True).stdout
+    n, unit = re.search(r"Footprint: ([\d.]+) (KB|MB|GB)", out).groups()
+    return float(n) * UNIT_MB[unit]
+
+
+def main() -> int:
+    binary, n_lines, period_s, max_mb = sys.argv[1], int(sys.argv[2]), float(sys.argv[3]), float(sys.argv[4])
+    rng = random.Random(0)
+    peak_mb = 0.0
+    with tempfile.TemporaryDirectory() as out_dir:
+        engine = subprocess.Popen([binary, "--lines", out_dir], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            while (said := engine.stdout.readline()) != "ready\n":
+                if not said:
+                    sys.exit("the engine exited before it was ready")
+            t0 = time.monotonic()
+            render_s: list[float] = []
+            for i in range(1, n_lines + 1):
+                t = time.monotonic()
+                engine.stdin.write(line(rng) + "\n")
+                engine.stdin.flush()
+                while not (said := engine.stdout.readline()).startswith(out_dir):
+                    if not said:
+                        sys.exit(f"the engine exited at line {i}")
+                render_s.append(time.monotonic() - t)
+                Path(said.strip()).unlink()
+                if i % 20 == 0 or i == n_lines:
+                    mb = footprint_mb(engine.pid)
+                    peak_mb = max(peak_mb, mb)
+                    print(f"{time.monotonic() - t0:.0f} s  {i} lines  {mb:.0f} MB  median {statistics.median(render_s):.2f} s  max {max(render_s):.2f} s", flush=True)
+                    render_s.clear()
+                time.sleep(max(0.0, period_s - (time.monotonic() - t)))
+        finally:
+            engine.kill()
+            engine.wait()
+    print(f"highest footprint {peak_mb:.0f} MB, limit {max_mb:.0f} MB")
+    return int(peak_mb > max_mb)
+
+
+sys.exit(main())

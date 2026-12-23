@@ -83,12 +83,18 @@ func fail(_ msg: String) -> Never {
     exit(2)
 }
 
+// 🧑 "Do any of our stuff leak memory? Such as the TTS"
+/// Freed GPU buffers MLX may keep for reuse. Its default is near all of RAM, and each sentence length needs new buffer sizes,
+/// so a long-lived `--lines` engine grew to 26 GB. On an M3, 256 MB rendered about as fast as 1 GB (`scripts/soak`).
+let cacheLimitBytes = 256 << 20
+
 @main
 struct WTTS {
     static func main() async {
         var args = Array(CommandLine.arguments.dropFirst())
         if args.first == "-h" || args.first == "--help" { print(usage); exit(0) }
         do {
+            Memory.cacheLimit = cacheLimitBytes
             let model = try await TTS.loadModel(modelRepo: "mlx-community/Kokoro-82M-bf16")
             if args.first == "--lines" {
                 guard args.count == 2 else { fail("--lines takes one DIR") }
