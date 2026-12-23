@@ -1,9 +1,0 @@
-#!/bin/sh
-# Compiles Clean.swift with a runner and checks tests/clean-vectors.json (the server's speech-clean-test.py in agent_managers checks a copy).
-# usage: scripts/clean-test
-set -eu
-d=$(mktemp -d)
-scripts/gen-default
-swiftc -o "$d/clean-test" Sources/wtts/Clean.swift Sources/wtts/CleanWords.swift Sources/wtts/Config.swift Sources/wtts/DefaultConfig.swift scripts/clean-runner/main.swift
-"$d/clean-test" tests/clean-vectors.json
-"$d/clean-test" tests/clean-user-vectors.json tests/clean-user-config.toml

@@ -6,6 +6,7 @@ import MLXAudioTTS
 let usage = """
     usage: wtts [-o FILE.wav] [TEXT...]   speak TEXT (or stdin) aloud, or write it to FILE.wav
            wtts --lines DIR               keep the model loaded; each stdin line becomes DIR/N.wav, whose path is printed
+           wtts --clean                   print the text each stdin line is spoken as
     Kokoro-82M on the GPU through MLX/Metal; English voice `af_heart`, Mandarin runs voice `zf_xiaoxiao`, phonemized as the server does (`Mandarin.swift`).
     """
 
@@ -59,11 +60,11 @@ func generateFromPhonemes(_ model: SpeechGenerationModel, _ phonemes: String, vo
 /// Speak `text` into one 24 kHz mono waveform, like the server's `speak`.
 func synthesize(_ model: SpeechGenerationModel, _ raw: String) async throws -> [Float] {
     let (text, paragraph) = splitParagraphMark(raw)
-    let pauses = currentConfig()
+    let rules = currentCleaner()
     var samples: [Float] = []
     var gapMs = 0  // silence owed after the last sentence: [pauses] question_ms after a question
     func silence(_ ms: Int) { samples += [Float](repeating: 0, count: model.sampleRate * ms / 1000) }
-    for (isChinese, run) in splitChinese(clean(text)) {
+    for (isChinese, run) in splitChinese(rules.clean(text)) {
         for piece in sentences(run, limit: isChinese ? 60 : 200) {
             silence(gapMs)
             // 🧑 "Chinese ... still uses a horrible accent": Kokoro's own `zh` G2P is a per-character neural model without tones sandhi or phrases; feed it the server's phonemes instead.
@@ -71,10 +72,10 @@ func synthesize(_ model: SpeechGenerationModel, _ raw: String) async throws -> [
                 ? generateFromPhonemes(model, mandarin.phonemes(piece), voice: "zf_xiaoxiao")
                 : model.generate(text: piece, voice: "af_heart", refAudio: nil, refText: nil, language: nil)
             samples += audio.asArray(Float.self)
-            gapMs = endsWithQuestion(piece) ? pauses.questionMs : 0
+            gapMs = endsWithQuestion(piece) ? rules.questionMs : 0
         }
     }
-    if !samples.isEmpty { silence(paragraph ? max(gapMs, pauses.paragraphMs) : gapMs) }  // a question that ends a paragraph gets the longer gap, not both
+    if !samples.isEmpty { silence(paragraph ? max(gapMs, rules.paragraphMs) : gapMs) }  // a question that ends a paragraph gets the longer gap, not both
     return samples
 }
 
@@ -93,6 +94,10 @@ struct WTTS {
     static func main() async {
         var args = Array(CommandLine.arguments.dropFirst())
         if args.first == "-h" || args.first == "--help" { print(usage); exit(0) }
+        if args.first == "--clean" {   // the text each line is spoken as, without the model
+            while let line = readLine() { print(currentCleaner().clean(line)) }
+            exit(0)
+        }
         do {
             Memory.cacheLimit = cacheLimitBytes
             let model = try await TTS.loadModel(modelRepo: "mlx-community/Kokoro-82M-bf16")

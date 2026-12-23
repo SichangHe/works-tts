@@ -1,0 +1,14 @@
+#!/bin/sh
+# Builds the text cleanup shared with the voice web app into .speech-clean/libspeech_clean.a (needs cargo).
+# `rev` is the agent_manager commit wtts speaks by: raise it to take newer rules.
+# usage: scripts/speech-clean
+set -eu
+rev=03d7b0a5f610abf49e264f2eccbaa51a9f09ee28
+cd "$(dirname "$0")/.."
+src=.speech-clean/src
+[ -d "$src/.git" ] || git init -q "$src"
+git -C "$src" fetch -q --depth 1 https://github.com/SichangHe/agent_manager.git "$rev"
+git -C "$src" checkout -q -f FETCH_HEAD
+rustup target add aarch64-apple-darwin >/dev/null 2>&1 || true
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --release --locked --target aarch64-apple-darwin --manifest-path "$src/zulip-voice/speech-clean/Cargo.toml"
+cp "$src/zulip-voice/speech-clean/target/aarch64-apple-darwin/release/libspeech_clean.a" .speech-clean/

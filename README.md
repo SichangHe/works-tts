@@ -15,17 +15,16 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 - build: `scripts/build dist` (xcodebuild; SwiftPM cannot compile MLX's Metal shaders); keep `mlx.metallib` next to the binary
 - test: `scripts/e2e out dist/wtts`, also run by CI on GitHub's macOS runners
 - design notes: `splitChinese` mirrors the server's `split_chinese`; Chinese runs use voice `zf_xiaoxiao` fed the server's Mandarin phonemes (`Mandarin.swift`, a port of its `zh_g2p.py`, checked by `scripts/zh-test`), others `af_heart`; the build script patches MLX for macOS 14's Metal 3.1 exactly as works-stt does
-- text cleanup: `Clean.swift` ports the server's `speech_clean.py` (numbers, `/` and `\`, Unicode punctuation, ellipses, quotes, identifiers: joined words split, words the engine's lexicon lacks spelled letter by letter with pauses, known words from `clean-words.txt`); `tests/clean-vectors.json` is the source of truth, copied to agent_managers `zulip-voice/speech-clean-vectors.json`; `scripts/clean-test` runs it (CI job `clean`)
-- `config.default.toml` is embedded into the binary by `scripts/gen-default` (writes the committed `Sources/wtts/DefaultConfig.swift`; run it after editing `config.default.toml`; `scripts/build` and `scripts/clean-test` run it, CI fails if the committed file is stale; a plain `swift build` works as is); it also embeds `clean-words.txt` (Kokoro's us_gold lexicon words plus a few tech words) as `Sources/wtts/CleanWords.swift`; a copy lives in agent_managers as `zulip-voice/wtts-config.default.toml` (and `zulip-voice/speech-clean-words.txt`), as do the user-config test files `tests/clean-user-*`
+- text cleanup: a Rust library shared with the server of the voice web app, `zulip-voice/speech-clean` in SichangHe/agent_manager; `scripts/speech-clean` builds the commit pinned in it (needs cargo). Its rules, default config, word list and tests live there; `wtts --clean` prints what a line is spoken as
 
 ## Text cleanup config
 
 Before speech, the text is cleaned (numbers spelled out, `vs` read `versus`, quoted text read `quote ... unquote` (block quotes `quote: ... unquote`), `/` and `\` read, Unicode punctuation, ellipses, quotes). Both wtts and the server's voice service (agent_managers `zulip-voice/speech_clean.py`) read the same files, so one dotfile `~/.config/wtts/config.toml` controls both (point `$WTTS_CONFIG` at another path to move it).
 
-- `config.default.toml` (this repo; built into wtts) holds the defaults and is the reference for every key. It is used alone when your file is missing.
+- `zulip-voice/wtts-config.default.toml` (agent_manager; built into wtts) holds the defaults and is the reference for every key. It is used alone when your file is missing.
 - Your `config.toml` is laid over it: a key you set replaces the default; `[clean.symbols]` entries add to or replace the default ones; `[[clean.replace]]` rules are added. Unset keys keep their defaults.
 - The file is checked on every cleanup (wtts `--lines` and the server included) and re-read when its modification time changes: no restart, no reinstall. A file that fails to parse is reported on stderr and ignored (defaults apply); a bad rule is skipped.
-- Supported TOML: comments, `[table]`, `[[array of tables]]`, one-line `key = value` with a `"basic"` string (escapes `\n \t \\ \" \uXXXX`), `'literal'` string, boolean, integer. No arrays, inline tables, or multi-line strings.
+- Any TOML is accepted.
 
 Keys of `[clean]` (all strings):
 
@@ -35,11 +34,11 @@ Keys of `[clean]` (all strings):
 Keys of `[pauses]` (whole numbers, milliseconds; silence added to the audio so the listener has room to think):
 
 - `question_ms` (default 1500): after each sentence ending in a question mark (`?` or `？`, closing brackets and quotes may follow).
-- `paragraph_ms` (default 800): after a paragraph or bullet. The caller marks its end by putting U+2029 at the end of the text (a `--lines` line cannot hold a newline); nvim_zulip and the server's relay do. A question that ends the paragraph gets the longer of the two, not the sum. Tests: `tests/pause-vectors.json`.
+- `paragraph_ms` (default 800): after a paragraph or bullet. The caller marks its end by putting U+2029 at the end of the text (a `--lines` line cannot hold a newline); nvim_zulip and the server's relay do. A question that ends the paragraph gets the longer of the two, not the sum.
 
 - `[clean.symbols]`: `"symbol" = "words"`; each occurrence (spaces around it dropped) becomes the words, longest symbol first.
 - `[clean.units]`: `unit = "words"` for a unit written right after a number (`FPS`, `ms`, `s`, `GB`, `x`...), `"singular|plural"` when they differ. "68.4 FPS" is read "sixty-eight point four frames per second"; the number is spelled as words (decimals digit by digit after `point`). A one-letter unit must touch the number (`5s`). A dimension (`14x14px`, `3 × 3`) is read "N by M unit"; a number glued to letters that are no unit (`16abc`) gets a space. Plain integers, versions, IPs, dates, times, ordinals and hex stay as they are.
-- `[[clean.replace]]`: `literal = "text"` or `regex = "pattern"`, plus `with = "replacement"`. Run first, in file order, on the raw text. In a regex replacement `$1` is group 1 and `$$` a dollar sign. wtts uses ICU regex and the server uses Python `re`: stay with the common subset (classes, groups, `* + ? {n,m}`, `|`, lookahead).
+- `[[clean.replace]]`: `literal = "text"` or `regex = "pattern"`, plus `with = "replacement"`. Run first, in file order, on the raw text. In a regex replacement `$1` is group 1 and `$$` a dollar sign. The regex dialect is the Rust crate `fancy-regex`; it has lookahead and lookbehind.
 
 Example `~/.config/wtts/config.toml`:
 

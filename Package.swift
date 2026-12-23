@@ -11,12 +11,15 @@ let package = Package(
         .package(url: "https://github.com/ml-explore/mlx-swift.git", exact: "0.33.0"),
     ],
     targets: [
+        .target(name: "CSpeechClean"),
         .executableTarget(
             name: "wtts",
             dependencies: [
+                "CSpeechClean",
                 .product(name: "MLXAudioTTS", package: "mlx-audio-swift"),
                 .product(name: "MLXAudioCore", package: "mlx-audio-swift"),
-            ]
+            ],
+            linkerSettings: [.unsafeFlags(["\(Context.packageDirectory)/.speech-clean/libspeech_clean.a"])]   // built by scripts/speech-clean
         ),
     ]
 )
