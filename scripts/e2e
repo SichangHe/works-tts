@@ -7,11 +7,12 @@ mkdir -p "$out"
 dur() { afinfo "$1" | awk '/estimated duration/ {print $3}'; }
 check() { d=$(dur "$1"); echo "$1: ${d}s"; awk -v d="$d" -v m="$2" 'BEGIN {exit !(d >= m)}' || { echo "too short: $1" >&2; exit 1; }; }
 # The shared cleanup is linked in and right (its own tests are in agent_manager zulip-voice/speech-clean).
-got=$(printf '%s\n' 'costs $63.05 now' '价格是$5.5。' '这个要 $5.5' '11 = 8 + 3' | WTTS_CONFIG=/nonexistent "$bin" --clean)
+got=$(printf '%s\n' 'costs $63.05 now' '价格是$5.5。' '这个要 $5.5' '11 = 8 + 3' '他说“你好”，再重启 server。' | WTTS_CONFIG=/nonexistent "$bin" --clean)
 [ "$got" = "costs sixty-three point zero five dollars now
 价格是五点五美元。
 这个要 五点五美元
-11 equals 8 + 3" ] || { echo "cleanup: got $got" >&2; exit 1; }
+11 equals 8 + 3
+他说你好，再重启 server。" ] || { echo "cleanup: got $got" >&2; exit 1; }
 t0=$(date +%s)
 "$bin" -o "$out/en.wav" "Hello, this is the Mac text to speech test."
 echo "cold one-shot: $(( $(date +%s) - t0 ))s"
@@ -20,6 +21,8 @@ echo "你好，这是中文语音合成测试。" | "$bin" -o "$out/zh.wav"
 check "$out/zh.wav" 1.5
 "$bin" -o "$out/mixed.wav" "The server runs Kokoro, 也就是说中文也可以, and English again."
 check "$out/mixed.wav" 3
+"$bin" -o "$out/zh-terms.wav" "他说“你好”，然后用 Rust，再重启 server。现在一切正常。"
+check "$out/zh-terms.wav" 3
 long=$(printf 'This sentence is repeated to make a long paragraph that exceeds one model window. %.0s' $(seq 12))
 "$bin" -o "$out/long.wav" "$long"
 check "$out/long.wav" 40
@@ -29,4 +32,4 @@ printf '%s\n' "First line." "第二行。" "Third line, a bit longer than the ot
 done | tee "$out/lines.log"
 for f in 0 1 2; do check "$out/lines/$f.wav" 0.5; done
 # The pauses are the web app's: about 0.4 s between sentences, less elsewhere.
-"$(dirname "$0")/pauses" 520 "$out/en.wav" "$out/zh.wav" "$out/mixed.wav" "$out/long.wav" "$out"/lines/[012].wav
+"$(dirname "$0")/pauses" 520 "$out/en.wav" "$out/zh.wav" "$out/mixed.wav" "$out/zh-terms.wav" "$out/long.wav" "$out"/lines/[012].wav
