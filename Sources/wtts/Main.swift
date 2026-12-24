@@ -27,33 +27,57 @@ func sentences(_ text: String, limit: Int = 200) -> [String] {
     return out
 }
 
-/// Kokoro synthesis of `phonemes` as they are: with no text processor, `KokoroModel` tokenizes its input directly.
-func generateFromPhonemes(_ model: SpeechGenerationModel, _ phonemes: String, voice: String) async throws -> MaterializedArray {
-    guard let kokoro = model as? KokoroModel else { throw AudioGenerationError.invalidInput("wtts needs a Kokoro model") }
-    let processor = kokoro.textProcessor
+/// Kokoro without its text processor, so that it takes phonemes, and that processor, ready for English.
+/// Left inside the model, the processor looks up its files again for every sentence, which can move the work to another thread (see `speakLines`).
+func loadKokoro() async throws -> (KokoroModel, KokoroMultilingualProcessor) {
+    guard let kokoro = try await TTS.loadModel(modelRepo: "mlx-community/Kokoro-82M-bf16") as? KokoroModel,
+        let english = kokoro.textProcessor as? KokoroMultilingualProcessor
+    else { throw AudioGenerationError.invalidInput("wtts needs a Kokoro model") }
+    try await english.prepare(for: "en-us")
     kokoro.setTextProcessor(nil)
-    defer { kokoro.setTextProcessor(processor) }
-    return try await kokoro.generate(text: phonemes, voice: voice, refAudio: nil, refText: nil, language: nil,
-        generationParameters: kokoro.defaultGenerationParameters)
+    return (kokoro, english)
 }
 
 // 🧑 "use pretty much the same thing as the server currently uses"
 /// Speak `text` into one 24 kHz mono waveform, like the server's `speak`.
-func synthesize(_ model: SpeechGenerationModel, _ raw: String) async throws -> [Float] {
+func synthesize(_ model: KokoroModel, _ english: KokoroMultilingualProcessor, _ raw: String) async throws -> [Float] {
     let (text, paragraph) = splitParagraphMark(raw)
-    let rules = currentCleaner()
-    let joiner = rules.joiner(rate: model.sampleRate)
-    for step in rules.steps(text) {
-        for piece in sentences(step.text, limit: step.chinese ? 60 : 200) {
+    let (joiner, steps) = try autoreleasepool {
+        let rules = currentCleaner()
+        return (rules.joiner(rate: model.sampleRate), try rules.steps(text).map { step in
             // 🧑 "Chinese ... still uses a horrible accent": Kokoro's own `zh` G2P is a per-character neural model without tones sandhi or phrases; feed it the server's phonemes instead.
-            let audio = try await step.chinese
-                ? generateFromPhonemes(model, mandarin.phonemes(piece), voice: "zf_xiaoxiao")
-                : model.generate(text: piece, voice: "af_heart", refAudio: nil, refText: nil, language: nil)
+            (step, try sentences(step.text, limit: step.chinese ? 60 : 200).map { piece in
+                (piece, try step.chinese ? mandarin.phonemes(piece) : english.process(text: piece, language: "en-us"))
+            })
+        })
+    }
+    for (step, pieces) in steps {
+        for (piece, phonemes) in pieces {
+            let audio = try await model.generate(text: phonemes, voice: step.chinese ? "zf_xiaoxiao" : "af_heart", refAudio: nil, refText: nil,
+                language: nil, generationParameters: model.defaultGenerationParameters)
             joiner.sentence(audio.asArray(Float.self), text: piece)
         }
         if let pause = step.pauseMs { joiner.endPart(pauseMs: pause) }
     }
     return joiner.finish(paragraph: paragraph)
+}
+
+/// Each stdin line becomes `dir`/N.wav, whose path is printed.
+/// MLX leaves GPU queues and buffers behind for every thread it ran on. `main` waits for input on the main thread while speech runs on a pool thread,
+/// which ends when idle, so each pause could leak some. This function waits and speaks on one pool thread. That thread never finishes, so Foundation's
+/// temporary objects need the explicit `autoreleasepool`s here and in `synthesize`.
+func speakLines(_ model: KokoroModel, _ english: KokoroMultilingualProcessor, to dir: URL) async throws {
+    print("ready"); fflush(stdout)
+    var n = 0
+    while let line = readLine() {
+        let samples = try await synthesize(model, english, line)
+        try autoreleasepool {
+            let out = dir.appendingPathComponent("\(n).wav")
+            try AudioUtils.writeWavFile(samples: samples, sampleRate: model.sampleRate, fileURL: out)
+            print(out.path); fflush(stdout)
+        }
+        n += 1
+    }
 }
 
 func fail(_ msg: String) -> Never {
@@ -77,19 +101,12 @@ struct WTTS {
         }
         do {
             Memory.cacheLimit = cacheLimitBytes
-            let model = try await TTS.loadModel(modelRepo: "mlx-community/Kokoro-82M-bf16")
+            let (model, english) = try await loadKokoro()
             if args.first == "--lines" {
                 guard args.count == 2 else { fail("--lines takes one DIR") }
                 let dir = URL(fileURLWithPath: args[1])
                 try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                print("ready"); fflush(stdout)
-                var n = 0
-                while let line = readLine() {
-                    let out = dir.appendingPathComponent("\(n).wav")
-                    n += 1
-                    try AudioUtils.writeWavFile(samples: try await synthesize(model, line), sampleRate: model.sampleRate, fileURL: out)
-                    print(out.path); fflush(stdout)
-                }
+                try await speakLines(model, english, to: dir)
             } else {
                 var out: URL?
                 if args.first == "-o" {
@@ -98,7 +115,7 @@ struct WTTS {
                     args.removeFirst(2)
                 }
                 let text = args.isEmpty ? String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self) : args.joined(separator: " ")
-                let samples = try await synthesize(model, text)
+                let samples = try await synthesize(model, english, text)
                 guard !samples.isEmpty else { fail("no speech produced for this text") }
                 let file = out ?? FileManager.default.temporaryDirectory.appendingPathComponent("wtts-\(getpid()).wav")
                 try AudioUtils.writeWavFile(samples: samples, sampleRate: model.sampleRate, fileURL: file)
