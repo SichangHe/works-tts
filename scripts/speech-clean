@@ -3,7 +3,7 @@
 # `rev` is the agent_manager commit wtts speaks by: raise it to take newer rules.
 # usage: scripts/speech-clean
 set -eu
-rev=1c0905de08789ee0acb7076079d7e2f0c40ec555
+rev=f288c64d8c681131429bdd19cbe48ef22fc4b073
 cd "$(dirname "$0")/.."
 src=.speech-clean/src
 [ -d "$src/.git" ] || git init -q "$src"
