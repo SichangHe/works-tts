@@ -8,11 +8,6 @@ Formerly `mac-tts` (that command name is no longer installed): the installer rem
 
 Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.com/SichangHe/works-tts/main/install.sh | sh`
 
-This page describes `main`. The installer gives the latest release, v0.4.8 (Dec 15), which does not have yet:
-- `wtts --clean`, and the text cleanup shared with the voice web app (`=`, dollar amounts, quotes beside Chinese)
-- the shorter pauses between sentences, and between English and Chinese
-- the memory fix: with v0.4.8 a long-lived `wtts --lines` can grow to many GB, so restart it now and then
-
 - `wtts "text"` or `echo text | wtts`: speak aloud
 - `wtts -o out.wav "text"`: write a 24 kHz WAV
 - `wtts --lines DIR`: load the model once; each stdin line becomes `DIR/N.wav`, path printed on stdout after `ready`
