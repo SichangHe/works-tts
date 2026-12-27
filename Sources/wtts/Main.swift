@@ -8,6 +8,8 @@ let usage = """
            wtts --lines DIR               keep the model loaded; each stdin line becomes DIR/N.wav, whose path is printed
            wtts --clean                   print the text each stdin line is spoken as
     Kokoro-82M on the GPU through MLX/Metal; English voice `af_heart`, Mandarin runs voice `zf_xiaoxiao`, phonemized as the server does (`Mandarin.swift`).
+    Cost: 0.3 to 0.8 GB of memory, short peaks up to 3.2 GB while it speaks (v0.4.9 on an M3); `--lines` holds the loaded model until its input ends.
+    `--clean` loads no model.
     """
 
 /// `text` cut at sentence ends (then commas, then spaces) into pieces of at most `limit` characters:
@@ -28,6 +30,7 @@ func sentences(_ text: String, limit: Int = 200) -> [String] {
 }
 
 /// Kokoro without its text processor, so that it takes phonemes, and that processor, ready for English.
+/// Heavy: loads the whole model into memory (the first time it also downloads it); call it once per process.
 /// Left inside the model, the processor looks up its files again for every sentence, which can move the work to another thread (see `speakLines`).
 func loadKokoro() async throws -> (KokoroModel, KokoroMultilingualProcessor) {
     guard let kokoro = try await TTS.loadModel(modelRepo: "mlx-community/Kokoro-82M-bf16") as? KokoroModel,
@@ -40,6 +43,7 @@ func loadKokoro() async throws -> (KokoroModel, KokoroMultilingualProcessor) {
 
 // 🧑 "use pretty much the same thing as the server currently uses"
 /// Speak `text` into one 24 kHz mono waveform, like the server's `speak`.
+/// Heavy: runs the model on the GPU once per sentence; memory peaked at 3.2 GB (v0.4.9 on an M3).
 func synthesize(_ model: KokoroModel, _ english: KokoroMultilingualProcessor, _ raw: String) async throws -> [Float] {
     let (text, paragraph) = splitParagraphMark(raw)
     let (joiner, steps) = try autoreleasepool {
