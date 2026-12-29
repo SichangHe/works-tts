@@ -49,7 +49,7 @@ func synthesize(_ model: KokoroModel, _ english: KokoroMultilingualProcessor, _ 
     let (joiner, steps) = try autoreleasepool {
         let rules = currentCleaner()
         return (rules.joiner(rate: model.sampleRate), try rules.steps(text).map { step in
-            // 🧑 "Chinese ... still uses a horrible accent": Kokoro's own `zh` G2P is a per-character neural model without tones sandhi or phrases; feed it the server's phonemes instead.
+            // Chinese needs a natural accent: Kokoro's own `zh` G2P is a per-character neural model without tones sandhi or phrases; feed it the server's phonemes instead.
             (step, try sentences(step.text, limit: step.chinese ? 60 : 200).map { piece in
                 (piece, try step.chinese ? mandarin.phonemes(piece) : english.process(text: piece, language: "en-us"))
             })
@@ -89,7 +89,6 @@ func fail(_ msg: String) -> Never {
     exit(2)
 }
 
-// 🧑 "Do any of our stuff leak memory? Such as the TTS"
 /// Freed GPU buffers MLX may keep for reuse. Its default is near all of RAM, and each sentence length needs new buffer sizes,
 /// so a long-lived `--lines` engine grew to 26 GB. On an M3, 256 MB rendered about as fast as 1 GB (`scripts/soak`).
 let cacheLimitBytes = 256 << 20

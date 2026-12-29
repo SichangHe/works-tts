@@ -114,20 +114,20 @@
    "out": "ʨʰjou↗ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ ʨʰjou↗ʨʰjou↗ ʨʰjou↗ʨʰjou↗ ʨʰjou↗ʨʰjou↗ ʨʰjou↗ ʨʰjou↗"
   },
   {
-   "in": "前缀匹配失败，需要处理之前的匹配结果",
-   "out": "ʨʰjɛ↗nꭧwei↘ pʰi↓pʰei↘ ʂɨ→pai↘, ɕy→jau↘ ꭧʰu↗li↓ ꭧɨ→ʨʰjɛ↗n tɤ pʰi↓pʰei↘ ʨje↗kwo↓"
+   "in": "蓝色的杯子不见了，需要重新买一个",
+   "out": "la↗nsɤ↘ tɤ pei→ʦɨ pu↗ʨjɛ↘n lɤ, ɕy→jau↘ ꭧʰʊ↗ŋɕi→n mai↓ i↗kɤ↘"
   },
   {
-   "in": "指定如何处理没有拼音的字符。详见",
-   "out": "ꭧɨ↓ti↘ŋ ɻu↗xɤ↗ ꭧʰu↗li↓ mei↗jou↓ pʰi→ni→n tɤ ʦɨ↘fu↗. ɕja↗ŋʨjɛ↘n"
+   "in": "先把面粉和水搅拌均匀。然后",
+   "out": "ɕjɛ→n pa↓ mjɛ↘nfə↓n xɤ↗ ʂwei↗ʨjau↓pa↘n ʨy→ny↗n. ɻa↗nxou↘"
   },
   {
-   "in": "等人的合作，是不是通过他们促成的？",
-   "out": "tə↓ŋ ɻə↗n tɤ xɤ↗ʦwo↘, ʂɨ↘puʂɨ↘ tʰʊ→ŋkwo↘ tʰa→mən ʦʰu↘ꭧʰə↗ŋ tɤ?"
+   "in": "小猫的尾巴，是不是比小狗的长？",
+   "out": "ɕjau↓mau→ tɤ wei↓pa→, ʂɨ↘puʂɨ↘ pi↓ɕjau↗kou↓ tɤ ꭧa↓ŋ?"
   },
   {
-   "in": "正在限制此账号的请求频率",
-   "out": "ꭧə↘ŋʦai↘ ɕjɛ↘nꭧɨ↘ ʦʰɨ↓ ꭧa↘ŋxau↘ tɤ ʨʰi↓ŋʨʰjou↗ pʰi↗nly↘"
+   "in": "风筝正在慢慢地飞过屋顶",
+   "out": "fə→ŋꭧə→ŋ ꭧə↘ŋʦai↘ ma↘nma↘n tɤ fei→kwo↘ u→ti↓ŋ"
   },
   {
    "in": "脚角撅狂屈蛙穴乙蕞柽梏觳蠼",
@@ -150,12 +150,12 @@
    "out": "ɕja↘ i↗kɤ↘, ʂa↘ŋ i↗kɤ↘, ɕja↘ sɨ↘kɤ↘, ʂa↘ŋ lja↓ŋtʰjau↗, xou↘tʰwei↘ sa→ntʰjau↗, kʰwai↘ ʨi↘n lja↓ŋtʰjau↗, ʦa↘ntʰi↗ŋ, ʨi↘ɕy↘, ʦʰʊ↗ŋtʰou↗kʰai→ʂɨ↓, ti↘i→tʰjau↗ wei↘tu↗, ʨʰje→xwa↘n tau↘, ʨʰy↓ɕjau→"
   },
   {
-   "in": "模型， 本质是一个非常小的语音识别模型，为了实现唤醒词的功能，我们在解码端做了一些修改和约束。",
-   "out": "mwo↗ɕi↗ŋ,  pə↓nꭧɨ↘ ʂɨ↘ i↗kɤ↘ fei→ꭧʰa↗ŋ ɕjau↓ tɤ y↓i→n ʂɨ↗pje↗ mwo↗ɕi↗ŋ, wei↘lɤ ʂɨ↗ɕjɛ↘n xwa↘nɕi↓ŋ ʦʰɨ↗ tɤ kʊ→ŋnə↗ŋ, wo↓mən ʦai↘ ʨje↗ma↓ twa→n ʦwo↘ lɤ i↘ɕje→ ɕjou→kai↓ xɤ↗ ɥe→ʂu↘."
+   "in": "风车， 其实是一个非常简单的木头玩具，为了让它转得更快，我们在叶片上做了一些修改和装饰。",
+   "out": "fə→ŋꭧʰɤ→,  ʨʰi↗ʂɨ↗ ʂɨ↘ i↗kɤ↘ fei→ꭧʰa↗ŋʨjɛ↓nta→n tɤ mu↘tʰou wa↗nʨy↘, wei↘lɤ ɻa↘ŋ tʰa→ ꭧwa↓ntɤ↗ kə↘ŋkʰwai↘, wo↓mən ʦai↘ je↘pʰjɛ↘n ʂa↘ŋ ʦwo↘ lɤ i↘ɕje→ ɕjou→kai↓ xɤ↗ ꭧwa→ŋʂɨ↘."
   },
   {
-   "in": "处理后的拼音信息，值为空",
-   "out": "ꭧʰu↗li↓ xou↘ tɤ pʰi→ni→n ɕi↘nɕi→, ꭧɨ↗wei↘ kʰʊ→ŋ"
+   "in": "晒干后的橘子皮，味道很香",
+   "out": "ʂai↘ka→n xou↘ tɤ ʨy↗ʦɨ pʰi↗, wei↘tau xə↓n ɕja→ŋ"
   },
   {
    "in": "琳林磷霖临邻鳞淋啉嶙遴辚瞵粼麟",

@@ -3,7 +3,7 @@ import Foundation
 
 // The text cleanup and its config: one Rust library shared with the server of the voice web app (SichangHe/agent_manager zulip-voice/speech-clean),
 // its built-in defaults overlaid with the user's `~/.config/wtts/config.toml` (or `$WTTS_CONFIG`).
-// 🧑 "Mac TTS should share some sort of. Dot file config file with AMH in some way to configure how to pre process. The. Text before sending them to the TTS model."
+// The config file says how text is prepared before it goes to the speech model.
 
 func warn(_ msg: String) { FileHandle.standardError.write(Data("wtts: \(msg)\n".utf8)) }
 

@@ -18,7 +18,7 @@ jobs:
       - run: dist/wtts --help
       - uses: actions/upload-artifact@v4
         with: {name: dist, path: "dist/wtts\ndist/mlx.metallib"}
-  # GitHub hosts no macOS 14 runners; macOS 15 with Metal 3.1 kernels stands in for the human's macOS 14.
+  # GitHub hosts no macOS 14 runners; macOS 15 with Metal 3.1 kernels stands in for macOS 14.
   e2e:
     needs: build
     runs-on: macos-15
