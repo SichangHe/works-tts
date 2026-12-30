@@ -84,5 +84,5 @@ func playAndExit(_ file: Data) throws -> Never {
     }, nil))
     try check("AudioQueueStart", AudioQueueStart(queue, nil))
     FileHandle.standardError.write(Data("playing\n".utf8))
-    withExtendedLifetime(stops) { while true { sleep(1000) } }
+    while true { withExtendedLifetime(stops) { _ = sleep(1000) } }
 }
