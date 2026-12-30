@@ -72,7 +72,6 @@ func playAndExit(_ file: Data) throws -> Never {
     let signals = DispatchQueue(label: "signals")   // not the main queue: this may run on another thread, which must not serve it
     var stops: [DispatchSourceSignal] = []
     for sig in [SIGTERM, SIGINT] {
-        signal(sig, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: sig, queue: signals)
         source.setEventHandler {
             fadeOut(queue)
@@ -80,6 +79,7 @@ func playAndExit(_ file: Data) throws -> Never {
             signals.asyncAfter(deadline: .now() + Double(fadeOutS) * 2) { _exit(stoppedExitCode) }
         }
         source.resume()
+        signal(sig, SIG_IGN)   // only now: a signal before this ends the player at once, still silent; ignored earlier, one that came before the source watches would be lost
         stops.append(source)
     }
     try check("AudioQueueAddPropertyListener", AudioQueueAddPropertyListener(queue, kAudioQueueProperty_IsRunning, { _, queue, _ in
