@@ -10,7 +10,7 @@ let stoppedExitCode: Int32 = 123
 
 struct WavSound { var format: AudioStreamBasicDescription; var samples: Data }
 
-/// The 16-bit sound in the WAV file `file`; nil for anything else. A `data` chunk said to be longer than the file (a stream's) ends with the file.
+/// The sound in the WAV file `file`, 16-bit or 32-bit float samples (what wtts writes); nil for anything else. A `data` chunk said to be longer than the file (a stream's) ends with the file.
 func parseWav(_ file: Data) -> WavSound? {
     let b = [UInt8](file)
     func le(_ at: Int, _ n: Int) -> Int { (0..<n).reduce(0) { $0 | Int(b[at + $1]) << (8 * $1) } }
@@ -19,12 +19,14 @@ func parseWav(_ file: Data) -> WavSound? {
     while at + 8 <= b.count {
         let id = b[at..<at + 4], size = le(at + 4, 4), body = at + 8
         if id.elementsEqual("fmt ".utf8), size >= 16, body + 16 <= b.count {
-            let channels = le(body + 2, 2)
-            guard le(body + 14, 2) == 16, channels > 0 else { return nil }
-            let frame = UInt32(channels * 2)
+            let channels = le(body + 2, 2), bits = le(body + 14, 2)
+            // the kind of an "extensible" format is the start of its sub-format
+            let kind = le(body, 2) == 0xFFFE && size >= 26 && body + 26 <= b.count ? le(body + 24, 2) : le(body, 2)
+            guard channels > 0, (kind, bits) == (1, 16) || (kind, bits) == (3, 32) else { return nil }
+            let frame = UInt32(channels * bits / 8)
             format = AudioStreamBasicDescription(mSampleRate: Double(le(body + 4, 4)), mFormatID: kAudioFormatLinearPCM,
-                mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked, mBytesPerPacket: frame, mFramesPerPacket: 1,
-                mBytesPerFrame: frame, mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 16, mReserved: 0)
+                mFormatFlags: (kind == 3 ? kLinearPCMFormatFlagIsFloat : kLinearPCMFormatFlagIsSignedInteger) | kLinearPCMFormatFlagIsPacked, mBytesPerPacket: frame, mFramesPerPacket: 1,
+                mBytesPerFrame: frame, mChannelsPerFrame: UInt32(channels), mBitsPerChannel: UInt32(bits), mReserved: 0)
         } else if id.elementsEqual("data".utf8), let format {
             let whole = min(size, b.count - body) / Int(format.mBytesPerFrame) * Int(format.mBytesPerFrame)
             return WavSound(format: format, samples: Data(b[body..<body + whole]))
@@ -64,7 +66,7 @@ func fadeOut(_ queue: AudioQueueRef) {
 /// Plays the WAV file `file` and exits: 0 at its end, `stoppedExitCode` after a fade when told to stop (SIGTERM, SIGINT).
 /// Prints `playing` on stderr once it runs. Takes little CPU, and the memory of the sound.
 func playAndExit(_ file: Data) throws -> Never {
-    guard let sound = parseWav(file) else { throw AudioError(call: "reading a 16-bit WAV file from stdin", status: kAudioFileUnsupportedFileTypeError) }
+    guard let sound = parseWav(file) else { throw AudioError(call: "reading a WAV file (16-bit or 32-bit float) from stdin", status: kAudioFileUnsupportedFileTypeError) }
     if sound.samples.isEmpty { exit(0) }
     nonisolated(unsafe) let queue = try soundQueue(sound)
     let signals = DispatchQueue(label: "signals")   // not the main queue: this may run on another thread, which must not serve it

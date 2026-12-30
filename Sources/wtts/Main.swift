@@ -7,7 +7,7 @@ let usage = """
     usage: wtts [-o FILE.wav] [TEXT...]   speak TEXT (or stdin) aloud, or write it to FILE.wav
            wtts --lines DIR               keep the model loaded; each stdin line becomes DIR/N.wav, whose path is printed
            wtts --clean                   print the text each stdin line is spoken as
-           wtts --play                    play the 16-bit WAV file on stdin; told to stop (SIGTERM), it fades out instead of cutting the sound
+           wtts --play                    play the WAV file on stdin (16-bit or 32-bit float); told to stop (SIGTERM), it fades out instead of cutting the sound
     Kokoro-82M on the GPU through MLX/Metal; English voice `af_heart`, Mandarin runs voice `zf_xiaoxiao`, phonemized as the server does (`Mandarin.swift`).
     Cost: 0.3 to 0.8 GB of memory, short peaks up to 3.2 GB while it speaks (v0.4.9 on an M3); `--lines` holds the loaded model until its input ends.
     `--clean` and `--play` load no model.

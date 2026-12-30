@@ -11,7 +11,7 @@ Install (Apple Silicon, macOS 14+): `curl -fsSL https://raw.githubusercontent.co
 - `wtts "text"` or `echo text | wtts`: speak aloud
 - `wtts -o out.wav "text"`: write a 24 kHz WAV
 - `wtts --lines DIR`: load the model once; each stdin line becomes `DIR/N.wav`, path printed on stdout after `ready`
-- `wtts --play < sound.wav`: play a 16-bit WAV file; told to stop (SIGTERM), it fades out in 20 ms, where `ffplay` and `afplay` cut the sound with a click (`Play.swift`, checked by `scripts/play-test`)
+- `wtts --play < sound.wav`: play a WAV file (16-bit or 32-bit float); told to stop (SIGTERM), it fades out in 20 ms, where `ffplay` and `afplay` cut the sound with a click (`Play.swift`, checked by `scripts/play-test`)
 - models download from Hugging Face on first use
 - build: `scripts/build dist` (xcodebuild; SwiftPM cannot compile MLX's Metal shaders); keep `mlx.metallib` next to the binary
 - test: `scripts/e2e out dist/wtts`, also run by CI on GitHub's macOS runners
