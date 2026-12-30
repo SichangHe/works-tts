@@ -42,10 +42,12 @@ struct AudioError: Error, LocalizedError {
 func check(_ call: String, _ status: OSStatus) throws { if status != noErr { throw AudioError(call: call, status: status) } }
 
 /// A queue holding all of `sound`, not yet started. It follows the Mac's output device and ends by itself after the last sample.
-func soundQueue(_ sound: WavSound) throws -> AudioQueueRef {
+/// `prepare` sees it before the sound is in it (a test that renders without a device must say so by then, or it hears silence).
+func soundQueue(_ sound: WavSound, prepare: (AudioQueueRef) throws -> Void = { _ in }) throws -> AudioQueueRef {
     var format = sound.format, made: AudioQueueRef?, buffer: AudioQueueBufferRef?
     try check("AudioQueueNewOutput", AudioQueueNewOutput(&format, { _, queue, _ in AudioQueueStop(queue, false) }, nil, nil, nil, 0, &made))
     let queue = made!
+    try prepare(queue)
     try check("AudioQueueAllocateBuffer", AudioQueueAllocateBuffer(queue, UInt32(sound.samples.count), &buffer))
     sound.samples.withUnsafeBytes { buffer!.pointee.mAudioData.copyMemory(from: $0.baseAddress!, byteCount: $0.count) }
     buffer!.pointee.mAudioDataByteSize = UInt32(sound.samples.count)

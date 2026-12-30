@@ -15,10 +15,9 @@ func tone(seconds: Double) -> WavSound {
 
 /// The samples heard when `stop` is called after `stopAt` samples, rendered 256 at a time.
 func render(stopAt: Int, _ stop: (AudioQueueRef) -> Void) throws -> [Double] {
-    let queue = try soundQueue(tone(seconds: 1)), step: UInt32 = 256
-    var format = tone(seconds: 0.01).format, layout = AudioChannelLayout(), time = AudioTimeStamp(), out: [Double] = []
+    var sound = tone(seconds: 1), layout = AudioChannelLayout(), time = AudioTimeStamp(), out: [Double] = []
     layout.mChannelLayoutTag = kAudioChannelLayoutTag_Mono
-    try check("AudioQueueSetOfflineRenderFormat", AudioQueueSetOfflineRenderFormat(queue, &format, &layout))
+    let queue = try soundQueue(sound) { try check("AudioQueueSetOfflineRenderFormat", AudioQueueSetOfflineRenderFormat($0, &sound.format, &layout)) }, step: UInt32 = 256
     try check("AudioQueueStart", AudioQueueStart(queue, nil))
     var buffer: AudioQueueBufferRef?
     try check("AudioQueueAllocateBuffer", AudioQueueAllocateBuffer(queue, step * 2, &buffer))
@@ -50,9 +49,9 @@ if CommandLine.arguments.dropFirst().first == "render" {
         let lateMs = Double(quietFrom - stopAt) / rate * 1000, step = largestStep(faded)
         print(String(format: "stopped at %d: silent after %.1f ms, largest step %.4f (the tone's own %.4f)", stopAt, lateMs, step, own))
         guard faded.count > stopAt + 2000, step < own * 1.2, lateMs > 5, lateMs < 45 else { print("FAILED: not a fade"); exit(1) }
-        hardest = max(hardest, largestStep(try render(stopAt: stopAt) { AudioQueueSetParameter($0, kAudioQueueParam_Volume, 0) }))
+        hardest = max(hardest, largestStep(Array(faded.prefix(stopAt)) + [0]))
     }
-    print(String(format: "volume set with no ramp: largest step %.4f", hardest))   // that the check sees a cut
+    print(String(format: "the same places cut hard: largest step %.4f", hardest))
     guard hardest > own * 1.5 else { print("FAILED: the check does not see a hard cut"); exit(1) }
 } else {
     do { try playAndExit(FileHandle.standardInput.readDataToEndOfFile()) } catch { print("play-test: \(error.localizedDescription)"); exit(2) }
