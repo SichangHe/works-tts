@@ -1,0 +1,19 @@
+#!/bin/sh
+# Compiles Play.swift with a runner: a stopped sound fades (rendered samples), a whole one plays for its length, a signal ends it soon.
+# usage: scripts/play-test
+set -eu
+d=$(mktemp -d)
+swiftc -O -o "$d/play-test" Sources/wtts/Play.swift scripts/play-runner/main.swift
+"$d/play-test" render
+perl -e '$n = 24000 * 2; print "RIFF", pack("V", 36 + $n * 2), "WAVEfmt ", pack("VvvVVvv", 16, 1, 1, 24000, 48000, 2, 16), "data", pack("V", $n * 2);
+    print pack("s<", 3000 * sin(6.2832 * 440 * $_ / 24000)) for 0 .. $n - 1' >"$d/tone.wav"
+now() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
+t=$(now); "$d/play-test" <"$d/tone.wav"; ms=$(($(now) - t))
+echo "2 s of sound: over after $ms ms"
+[ "$ms" -ge 1950 ] && [ "$ms" -lt 4000 ] || { echo "not played for its length" >&2; exit 1; }
+"$d/play-test" <"$d/tone.wav" & pid=$!
+sleep 1; t=$(now); kill -TERM $pid; code=0; wait $pid || code=$?; ms=$(($(now) - t))
+echo "stopped: over after $ms ms with code $code"
+[ "$code" = 123 ] && [ "$ms" -lt 300 ] || { echo "not stopped as asked" >&2; exit 1; }
+code=0; echo "no sound" | "$d/play-test" || code=$?
+[ "$code" = 2 ] || { echo "not a WAV file: code $code" >&2; exit 1; }

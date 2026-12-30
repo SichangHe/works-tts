@@ -9,6 +9,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: scripts/zh-test
+  play:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/play-test
   build:
     runs-on: macos-26
     timeout-minutes: 60

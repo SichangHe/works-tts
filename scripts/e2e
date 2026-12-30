@@ -34,5 +34,9 @@ printf '%s\n' "First line." "第二行。" "Third line, a bit longer than the ot
     perl -MTime::HiRes=time -e "printf qq(%.2f %s\n), time, shift" "$p"
 done | tee "$out/lines.log"
 for f in 0 1 2; do check "$out/lines/$f.wav" 0.5; done
+# The built binary plays (what a stop sounds like: scripts/play-test), and soon: every sound of a voice app starts it anew.
+for i in 1 2 3; do
+    perl -MTime::HiRes=time -e '$t = time; open $p, "-|", "$ARGV[0] --play <$ARGV[1] 2>&1"; <$p>; printf "--play: begins after %d ms\n", (time - $t) * 1000; while (<$p>) {} close $p or exit 1' "$bin" "$out/lines/0.wav"
+done
 # The pauses are the web app's: about 0.4 s between sentences, less elsewhere.
 "$(dirname "$0")/pauses" 520 "$out/en.wav" "$out/zh.wav" "$out/mixed.wav" "$out/zh-terms.wav" "$out/long.wav" "$out"/lines/[012].wav
