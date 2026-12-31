@@ -23,7 +23,8 @@ for how in hang cut mute; do
     grep -q "^late" "$d/said" || { echo "$how: did not say that it is late" >&2; exit 1; }
 done
 # Nobody reads what it says any more: it plays on.
-code=$({ "$d/play-test" hang <"$d/tone.wav" 2>&3; echo $? >&4; } 3>&1 4>"$d/code" | true; cat "$d/code")
+{ c=0; "$d/play-test" hang <"$d/tone.wav" 2>&1 || c=$?; echo $c >"$d/code"; } | true
+code=$(cat "$d/code")
 [ "$code" = 0 ] || { echo "nobody listening: code $code" >&2; exit 1; }
 code=0; echo "no sound" | "$d/play-test" || code=$?
 [ "$code" = 2 ] || { echo "not a WAV file: code $code" >&2; exit 1; }

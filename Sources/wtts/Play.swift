@@ -191,6 +191,7 @@ final class Player: @unchecked Sendable {
 func playAndExit(_ file: Data, onQueue: @escaping @Sendable (AudioQueueRef, Int) -> Void = { _, _ in }) throws -> Never {
     guard let sound = parseWav(file) else { throw AudioError(call: "reading a WAV file (16-bit or 32-bit float) from stdin", status: kAudioFileUnsupportedFileTypeError) }
     if sound.samples.isEmpty { exit(0) }
+    signal(SIGPIPE, SIG_IGN)   // see `say`
     let player = Player(sound, onQueue: onQueue)
     let signals = DispatchQueue(label: "signals"), fades = DispatchQueue(label: "fades")   // not the main queue: this may run on another thread, which must not serve it
     var stops: [DispatchSourceSignal] = []
