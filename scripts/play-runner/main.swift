@@ -5,6 +5,7 @@ import Foundation
 // `play-test`: plays the WAV on stdin, as `wtts --play` does.
 // `play-test hang`: the same, but its first queue stands still after 0.5 s, as when the output device changes.
 // `play-test cut`: the same, but its first queue ends after 0.5 s.
+// `play-test mute`: the same, but its first queue ends as soon as it runs.
 
 let rate = 24000.0, hz = 440.0, amp = 0.5
 func tone(seconds: Double) -> WavSound {
@@ -61,7 +62,7 @@ if CommandLine.arguments.dropFirst().first == "render" {
         try playAndExit(FileHandle.standardInput.readDataToEndOfFile()) { queue, n in
             guard n == 1, let mode else { return }
             nonisolated(unsafe) let queue = queue
-            Thread.detachNewThread { usleep(500_000); if mode == "hang" { AudioQueuePause(queue) } else { AudioQueueStop(queue, true) } }
+            Thread.detachNewThread { if mode != "mute" { usleep(500_000) }; if mode == "hang" { AudioQueuePause(queue) } else { AudioQueueStop(queue, true) } }
         }
     } catch { print("play-test: \(error.localizedDescription)"); exit(2) }
 }

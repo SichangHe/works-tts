@@ -63,7 +63,7 @@ func fadeOut(_ queue: AudioQueueRef) {
     AudioQueueSetParameter(queue, kAudioQueueParam_Volume, 0)
 }
 
-/// How long the sound may stand still before a new queue takes over: once it moved, and while a queue starts (a Bluetooth device needs a while to wake).
+/// How long the sound may stand still before a new queue takes over: once it moved, and while a queue starts (a Bluetooth device needs a while to wake; twice as long after each start in vain, as a slow start is thrown away when its time is over).
 let standstillS = 1.0, startS = 3.0
 /// No sound for this long: give up. A switch to a headset that does not come up in time kept macOS from starting any sound for 18 s.
 let giveUpS = 40.0
@@ -77,7 +77,7 @@ final class Player: @unchecked Sendable {
     private let onQueue: @Sendable (AudioQueueRef, Int) -> Void
     private let lock = NSLock()
     // all below under `lock`
-    private var queue: AudioQueueRef?, attempt = 0, dead = false
+    private var queue: AudioQueueRef?, attempt = 0, dead = false, patienceS = startS
     private var heard = 0            // frames played
     private var attemptAt = secondsNow(), movedAt = secondsNow(), attemptMoved = false
     private let beganAt = secondsNow()
@@ -97,12 +97,13 @@ final class Player: @unchecked Sendable {
     private func go() {
         let (old, n, from) = locked { () -> (AudioQueueRef?, Int, Int) in
             let old = queue
+            if attempt > 0 { patienceS = attemptMoved ? startS : dead ? patienceS : patienceS * 2 }
             queue = nil; attempt += 1; dead = false; attemptMoved = false; attemptAt = secondsNow()
             return (old, attempt, heard)
         }
         if let old {
             nonisolated(unsafe) let old = old
-            Thread.detachNewThread { AudioQueueSetParameter(old, kAudioQueueParam_Volume, 0); AudioQueueDispose(old, true) }
+            Thread.detachNewThread { AudioQueueSetParameter(old, kAudioQueueParam_Volume, 0) }   // its own thread disposes of it, which may be in a call on it now
         }
         Thread.detachNewThread { self.play(n, from: from) }
     }
@@ -123,6 +124,8 @@ final class Player: @unchecked Sendable {
             }
             onQueue(q, n)
             follow(q, n, from: from)
+            locked { if queue == q { queue = nil } }
+            AudioQueueDispose(q, true)
         } catch {
             FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
             if let made { AudioQueueDispose(made, true) }
@@ -133,12 +136,13 @@ final class Player: @unchecked Sendable {
     /// Notes how far queue `n` is until it ends or another took over.
     private func follow(_ q: AudioQueueRef, _ n: Int, from: Int) {
         let started = secondsNow()
-        var ran = false
+        var ran = false, timed = false
         while locked({ attempt == n }) {
             var time = AudioTimeStamp(), running: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
             let known = AudioQueueGetCurrentTime(q, nil, &time, nil) == noErr && time.mFlags.contains(.sampleTimeValid)
             let asked = AudioQueueGetProperty(q, kAudioQueueProperty_IsRunning, &running, &size) == noErr
             let now = secondsNow()
+            if known, time.mSampleTime > 0 { timed = true }
             // a new device can make the clock jump: never further than the time that has passed
             let at = known ? min(from + Int(max(0, min(time.mSampleTime, (now - started) * rate))), frames) : from
             locked {
@@ -148,8 +152,9 @@ final class Player: @unchecked Sendable {
             }
             if asked, running == 1 { ran = true }
             if asked, running == 0, ran || now - started > 0.5 {
-                // over; much sooner than the sound is long: it was cut off
-                if now - started > Double(frames - from) / rate - 0.3 { _exit(0) }
+                // over; not heard to its end: it was cut off (a queue that never told its time is judged by the clock)
+                let left = Double(frames - locked { heard }) / rate
+                if timed ? left < 0.3 : ran && now - started > left - 0.3 { _exit(0) }
                 return locked { if attempt == n { dead = true } }
             }
             usleep(20_000)
@@ -163,8 +168,8 @@ final class Player: @unchecked Sendable {
         while true {
             usleep(50_000)
             let now = secondsNow()
-            let (still, since, isDead, moved, done, late) = locked {
-                (now - movedAt, now - attemptAt, dead, attemptMoved, heard >= frames, now - beganAt - Double(heard) / rate)
+            let (still, since, patience, isDead, moved, done, late) = locked {
+                (now - movedAt, now - attemptAt, patienceS, dead, attemptMoved, heard >= frames, now - beganAt - Double(heard) / rate)
             }
             if done, still > standstillS { _exit(0) }   // all of it was played, the queue only does not say so
             if done { continue }
@@ -173,7 +178,7 @@ final class Player: @unchecked Sendable {
                 FileHandle.standardError.write(Data("late \(Int(late * 1000))\n".utf8))
             }
             if still > giveUpS { return }
-            if isDead ? since > 0.5 : moved ? still > standstillS : since > startS { go() }
+            if isDead ? since > 0.5 : moved ? still > standstillS : since > patience { go() }
         }
     }
 }

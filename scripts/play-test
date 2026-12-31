@@ -16,11 +16,11 @@ sleep 1; t=$(now); kill -TERM $pid; code=0; wait $pid || code=$?; ms=$(($(now) -
 echo "stopped: over after $ms ms with code $code"
 [ "$code" = 123 ] && [ "$ms" -lt 300 ] || { echo "not stopped as asked" >&2; exit 1; }
 # The output device changes: the first queue stands still, or ends too early. A new one goes on where it was.
-for how in hang cut; do
+for how in hang cut mute; do
     t=$(now); "$d/play-test" $how <"$d/tone.wav" 2>"$d/said"; ms=$(($(now) - t))
     echo "$how: over after $ms ms, said: $(tr '\n' ' ' <"$d/said")"
     [ "$ms" -ge 1950 ] && [ "$ms" -lt 5000 ] || { echo "$how: not played to its end" >&2; exit 1; }
+    grep -q "^late" "$d/said" || { echo "$how: did not say that it is late" >&2; exit 1; }
 done
-grep -q "^late" "$d/said" || { echo "did not say that it is late" >&2; exit 1; }
 code=0; echo "no sound" | "$d/play-test" || code=$?
 [ "$code" = 2 ] || { echo "not a WAV file: code $code" >&2; exit 1; }
