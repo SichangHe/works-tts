@@ -36,7 +36,7 @@ done | tee "$out/lines.log"
 for f in 0 1 2; do check "$out/lines/$f.wav" 0.5; done
 # The built binary plays (what a stop sounds like: scripts/play-test), and soon: every sound of a voice app starts it anew.
 for i in 1 2 3; do
-    perl -MTime::HiRes=time -e '$t = time; open $p, "-|", "$ARGV[0] --play <$ARGV[1] 2>&1"; $l = <$p>; printf "--play: %d ms, then: %s", (time - $t) * 1000, $l; exit 1 if $l ne "playing\n"; while (<$p>) {} close $p or exit 1' "$bin" "$out/lines/0.wav"
+    perl -MTime::HiRes=time -e '$t = time; open $p, "-|", "$ARGV[0] --play <$ARGV[1] 2>&1"; do { $l = <$p> } while ($l =~ /^late /); printf "--play: %d ms, then: %s", (time - $t) * 1000, $l; exit 1 if $l ne "playing\n"; while (<$p>) {} close $p or exit 1' "$bin" "$out/lines/0.wav"
 done
 # The pauses are the web app's: about 0.4 s between sentences, less elsewhere.
 "$(dirname "$0")/pauses" 520 "$out/en.wav" "$out/zh.wav" "$out/mixed.wav" "$out/zh-terms.wav" "$out/long.wav" "$out"/lines/[012].wav

@@ -68,6 +68,9 @@ let standstillS = 1.0, startS = 3.0
 /// No sound for this long: give up. A switch to a headset that does not come up in time kept macOS from starting any sound for 18 s.
 let giveUpS = 40.0
 
+/// Tells whoever started the player; nobody listening any more is no reason to stop (`write` of a `FileHandle` would abort).
+func say(_ line: String) { try? FileHandle.standardError.write(contentsOf: Data(line.utf8)) }
+
 func secondsNow() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
 
 /// Plays a sound to its end, whatever the output device does. When the device changes, a queue can stand still for ever, fail to start, or say that it is over too early:
@@ -127,7 +130,7 @@ final class Player: @unchecked Sendable {
             locked { if queue == q { queue = nil } }
             AudioQueueDispose(q, true)
         } catch {
-            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            say("\(error.localizedDescription)\n")
             if let made { AudioQueueDispose(made, true) }
             locked { if attempt == n { dead = true } }
         }
@@ -147,7 +150,7 @@ final class Player: @unchecked Sendable {
             let at = known ? min(from + Int(max(0, min(time.mSampleTime, (now - started) * rate))), frames) : from
             locked {
                 guard attempt == n, at > heard else { return }
-                if !sounded { sounded = true; FileHandle.standardError.write(Data("playing\n".utf8)) }
+                if !sounded { sounded = true; say("playing\n") }
                 heard = at; movedAt = now; attemptMoved = true
             }
             if asked, running == 1 { ran = true }
@@ -175,7 +178,7 @@ final class Player: @unchecked Sendable {
             if done { continue }
             if late > told + 0.25 {
                 told = late
-                FileHandle.standardError.write(Data("late \(Int(late * 1000))\n".utf8))
+                say("late \(Int(late * 1000))\n")
             }
             if still > giveUpS { return }
             if isDead ? since > 0.5 : moved ? still > standstillS : since > patience { go() }

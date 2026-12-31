@@ -22,5 +22,8 @@ for how in hang cut mute; do
     [ "$ms" -ge 1950 ] && [ "$ms" -lt 6500 ] || { echo "$how: not played to its end" >&2; exit 1; }
     grep -q "^late" "$d/said" || { echo "$how: did not say that it is late" >&2; exit 1; }
 done
+# Nobody reads what it says any more: it plays on.
+code=$({ "$d/play-test" hang <"$d/tone.wav" 2>&3; echo $? >&4; } 3>&1 4>"$d/code" | true; cat "$d/code")
+[ "$code" = 0 ] || { echo "nobody listening: code $code" >&2; exit 1; }
 code=0; echo "no sound" | "$d/play-test" || code=$?
 [ "$code" = 2 ] || { echo "not a WAV file: code $code" >&2; exit 1; }
