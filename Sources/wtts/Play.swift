@@ -151,7 +151,7 @@ final class Player: @unchecked Sendable {
                 heard = at; movedAt = now; attemptMoved = true
             }
             if asked, running == 1 { ran = true }
-            if asked, running == 0, ran || now - started > 0.5 {
+            if asked, running == 0, ran || timed {   // one that never ran may be waiting for a device that wakes: `run` decides
                 // over; not heard to its end: it was cut off (a queue that never told its time is judged by the clock)
                 let left = Double(frames - locked { heard }) / rate
                 if timed ? left < 0.3 : ran && now - started > left - 0.3 { _exit(0) }

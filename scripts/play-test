@@ -19,7 +19,7 @@ echo "stopped: over after $ms ms with code $code"
 for how in hang cut mute; do
     t=$(now); "$d/play-test" $how <"$d/tone.wav" 2>"$d/said"; ms=$(($(now) - t))
     echo "$how: over after $ms ms, said: $(tr '\n' ' ' <"$d/said")"
-    [ "$ms" -ge 1950 ] && [ "$ms" -lt 5000 ] || { echo "$how: not played to its end" >&2; exit 1; }
+    [ "$ms" -ge 1950 ] && [ "$ms" -lt 6500 ] || { echo "$how: not played to its end" >&2; exit 1; }
     grep -q "^late" "$d/said" || { echo "$how: did not say that it is late" >&2; exit 1; }
 done
 code=0; echo "no sound" | "$d/play-test" || code=$?
