@@ -3,6 +3,8 @@ import Foundation
 
 // `play-test render`: renders a loud tone through the player's own queue without a device, stopping it in the middle, and looks at the samples.
 // `play-test`: plays the WAV on stdin, as `wtts --play` does.
+// `play-test hang`: the same, but its first queue stands still after 0.5 s, as when the output device changes.
+// `play-test cut`: the same, but its first queue ends after 0.5 s.
 
 let rate = 24000.0, hz = 440.0, amp = 0.5
 func tone(seconds: Double) -> WavSound {
@@ -54,5 +56,12 @@ if CommandLine.arguments.dropFirst().first == "render" {
     print(String(format: "the same places cut hard: largest step %.4f", hardest))
     guard hardest > own * 1.5 else { print("FAILED: the check does not see a hard cut"); exit(1) }
 } else {
-    do { try playAndExit(FileHandle.standardInput.readDataToEndOfFile()) } catch { print("play-test: \(error.localizedDescription)"); exit(2) }
+    let mode = CommandLine.arguments.dropFirst().first
+    do {
+        try playAndExit(FileHandle.standardInput.readDataToEndOfFile()) { queue, n in
+            guard n == 1, let mode else { return }
+            nonisolated(unsafe) let queue = queue
+            Thread.detachNewThread { usleep(500_000); if mode == "hang" { AudioQueuePause(queue) } else { AudioQueueStop(queue, true) } }
+        }
+    } catch { print("play-test: \(error.localizedDescription)"); exit(2) }
 }

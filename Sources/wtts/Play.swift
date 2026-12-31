@@ -63,30 +63,140 @@ func fadeOut(_ queue: AudioQueueRef) {
     AudioQueueSetParameter(queue, kAudioQueueParam_Volume, 0)
 }
 
+/// How long the sound may stand still before a new queue takes over: once it moved, and while a queue starts (a Bluetooth device needs a while to wake).
+let standstillS = 1.0, startS = 3.0
+/// No sound for this long: give up. A switch to a headset that does not come up in time kept macOS from starting any sound for 18 s.
+let giveUpS = 40.0
+
+func secondsNow() -> Double { Double(DispatchTime.now().uptimeNanoseconds) / 1e9 }
+
+/// Plays a sound to its end, whatever the output device does. When the device changes, a queue can stand still for ever, fail to start, or say that it is over too early:
+/// then a new queue goes on from the last position. Audio calls can block meanwhile, so each queue has its own thread and `watch` makes none itself.
+final class Player: @unchecked Sendable {
+    private let sound: WavSound, frames: Int, rate: Double
+    private let onQueue: @Sendable (AudioQueueRef, Int) -> Void
+    private let lock = NSLock()
+    // all below under `lock`
+    private var queue: AudioQueueRef?, attempt = 0, dead = false
+    private var heard = 0            // frames played
+    private var attemptAt = secondsNow(), movedAt = secondsNow(), attemptMoved = false
+    private let beganAt = secondsNow()
+    private var sounded = false
+
+    /// `onQueue` sees each queue once it runs, with its number (a test makes one stand still).
+    init(_ sound: WavSound, onQueue: @escaping @Sendable (AudioQueueRef, Int) -> Void = { _, _ in }) {
+        self.sound = sound; self.onQueue = onQueue
+        frames = sound.samples.count / Int(sound.format.mBytesPerFrame); rate = sound.format.mSampleRate
+    }
+
+    private func locked<T>(_ body: () -> T) -> T { lock.lock(); defer { lock.unlock() }; return body() }
+
+    var current: AudioQueueRef? { locked { queue } }
+
+    /// A new queue from the last position on; the one before is silenced and let go.
+    private func go() {
+        let (old, n, from) = locked { () -> (AudioQueueRef?, Int, Int) in
+            let old = queue
+            queue = nil; attempt += 1; dead = false; attemptMoved = false; attemptAt = secondsNow()
+            return (old, attempt, heard)
+        }
+        if let old {
+            nonisolated(unsafe) let old = old
+            Thread.detachNewThread { AudioQueueSetParameter(old, kAudioQueueParam_Volume, 0); AudioQueueDispose(old, true) }
+        }
+        Thread.detachNewThread { self.play(n, from: from) }
+    }
+
+    private func play(_ n: Int, from: Int) {
+        let rest = WavSound(format: sound.format, samples: Data(sound.samples.dropFirst(from * Int(sound.format.mBytesPerFrame))))
+        var made: AudioQueueRef?
+        do {
+            let q = try soundQueue(rest)
+            made = q
+            if from > 0 { AudioQueueSetParameter(q, kAudioQueueParam_Volume, 0) }   // a start in the middle of a wave is a click
+            try check("AudioQueueStart", AudioQueueStart(q, nil))
+            let mine = locked { () -> Bool in if attempt == n { queue = q }; return attempt == n }
+            guard mine else { AudioQueueDispose(q, true); return }
+            if from > 0 {
+                AudioQueueSetParameter(q, kAudioQueueParam_VolumeRampTime, fadeOutS)
+                AudioQueueSetParameter(q, kAudioQueueParam_Volume, 1)
+            }
+            onQueue(q, n)
+            follow(q, n, from: from)
+        } catch {
+            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            if let made { AudioQueueDispose(made, true) }
+            locked { if attempt == n { dead = true } }
+        }
+    }
+
+    /// Notes how far queue `n` is until it ends or another took over.
+    private func follow(_ q: AudioQueueRef, _ n: Int, from: Int) {
+        let started = secondsNow()
+        var ran = false
+        while locked({ attempt == n }) {
+            var time = AudioTimeStamp(), running: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+            let known = AudioQueueGetCurrentTime(q, nil, &time, nil) == noErr && time.mFlags.contains(.sampleTimeValid)
+            let asked = AudioQueueGetProperty(q, kAudioQueueProperty_IsRunning, &running, &size) == noErr
+            let now = secondsNow()
+            // a new device can make the clock jump: never further than the time that has passed
+            let at = known ? min(from + Int(max(0, min(time.mSampleTime, (now - started) * rate))), frames) : from
+            locked {
+                guard attempt == n, at > heard else { return }
+                if !sounded { sounded = true; FileHandle.standardError.write(Data("playing\n".utf8)) }
+                heard = at; movedAt = now; attemptMoved = true
+            }
+            if asked, running == 1 { ran = true }
+            if asked, running == 0, ran || now - started > 0.5 {
+                // over; much sooner than the sound is long: it was cut off
+                if now - started > Double(frames - from) / rate - 0.3 { _exit(0) }
+                return locked { if attempt == n { dead = true } }
+            }
+            usleep(20_000)
+        }
+    }
+
+    /// Plays; returns only when nothing sounds any more for `giveUpS`. Says on stderr `playing` at the first sound, and `late N` when the sound is N ms behind because it stood still or could not start.
+    func run() {
+        go()
+        var told = 0.0
+        while true {
+            usleep(50_000)
+            let now = secondsNow()
+            let (still, since, isDead, moved, done, late) = locked {
+                (now - movedAt, now - attemptAt, dead, attemptMoved, heard >= frames, now - beganAt - Double(heard) / rate)
+            }
+            if done, still > standstillS { _exit(0) }   // all of it was played, the queue only does not say so
+            if done { continue }
+            if late > told + 0.25 {
+                told = late
+                FileHandle.standardError.write(Data("late \(Int(late * 1000))\n".utf8))
+            }
+            if still > giveUpS { return }
+            if isDead ? since > 0.5 : moved ? still > standstillS : since > startS { go() }
+        }
+    }
+}
+
 /// Plays the WAV file `file` and exits: 0 at its end, `stoppedExitCode` after a fade when told to stop (SIGTERM, SIGINT).
-/// Prints `playing` on stderr once it runs. Takes little CPU, and the memory of the sound.
-func playAndExit(_ file: Data) throws -> Never {
+/// Takes little CPU, and the memory of the sound.
+func playAndExit(_ file: Data, onQueue: @escaping @Sendable (AudioQueueRef, Int) -> Void = { _, _ in }) throws -> Never {
     guard let sound = parseWav(file) else { throw AudioError(call: "reading a WAV file (16-bit or 32-bit float) from stdin", status: kAudioFileUnsupportedFileTypeError) }
     if sound.samples.isEmpty { exit(0) }
-    nonisolated(unsafe) let queue = try soundQueue(sound)
-    let signals = DispatchQueue(label: "signals")   // not the main queue: this may run on another thread, which must not serve it
+    let player = Player(sound, onQueue: onQueue)
+    let signals = DispatchQueue(label: "signals"), fades = DispatchQueue(label: "fades")   // not the main queue: this may run on another thread, which must not serve it
     var stops: [DispatchSourceSignal] = []
     for sig in [SIGTERM, SIGINT] {
         let source = DispatchSource.makeSignalSource(signal: sig, queue: signals)
         source.setEventHandler {
-            fadeOut(queue)
-            // twice the fade: the device still holds a few ms that were mixed before it
+            // twice the fade: the device still holds a few ms that were mixed before it. The fade itself may block while the device changes; the end does not wait for it.
             signals.asyncAfter(deadline: .now() + Double(fadeOutS) * 2) { _exit(stoppedExitCode) }
+            fades.async { if let queue = player.current { fadeOut(queue) } }
         }
         source.resume()
         signal(sig, SIG_IGN)   // only now: a signal before this ends the player at once, still silent; ignored earlier, one that came before the source watches would be lost
         stops.append(source)
     }
-    try check("AudioQueueAddPropertyListener", AudioQueueAddPropertyListener(queue, kAudioQueueProperty_IsRunning, { _, queue, _ in
-        var running: UInt32 = 1, size = UInt32(MemoryLayout<UInt32>.size)
-        if AudioQueueGetProperty(queue, kAudioQueueProperty_IsRunning, &running, &size) == noErr, running == 0 { _exit(0) }
-    }, nil))
-    try check("AudioQueueStart", AudioQueueStart(queue, nil))
-    FileHandle.standardError.write(Data("playing\n".utf8))
-    while true { withExtendedLifetime(stops) { _ = sleep(1000) } }
+    withExtendedLifetime(stops) { player.run() }
+    throw AudioError(call: "playing (no sound for \(Int(giveUpS)) s)", status: kAudioHardwareNotRunningError)
 }
